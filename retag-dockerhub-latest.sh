@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Pull versioned Docker Hub images and push the same content as :latest.
-#
-# Org Docker Hub credentials live in the aerospike GitHub org
-# (DOCKERHUB_USERNAME / DOCKERHUB_TOKEN) and cannot be read from a laptop.
-# On a Mac this script dispatches the workflow that has those secrets.
+# Copy existing Docker Hub tags onto extra names, preserving the multi-arch
+# manifest. Org credentials (DOCKERHUB_USERNAME / DOCKERHUB_TOKEN) are only
+# available in Actions on aerospike/shared-workflows.
 set -euo pipefail
 
 USERNAME="${DOCKERHUB_USERNAME:-aerospike}"
@@ -14,12 +12,10 @@ DOCKER_MODE="false"
 REPO="${GH_REPO:-aerospike/shared-workflows}"
 WORKFLOW="example_retag-dockerhub-latest.yaml"
 
-IMAGES=(
-    aerospike/aerospike-asadm:5.0.3
-    aerospike/aerospike-asbackup:4.5.8
-    aerospike/aerospike-asbench:2.2.9
-    aerospike/aerospike-asconfig:0.21.3
-    aerospike/aerospike-aql:9.2.9
+# source_image dest_tag [dest_tag...]
+RETAGS=(
+    'aerospike/aerospike-graph-service:3.3.3_20261021T003420Z 3.3.3 latest'
+    'aerospike/aerospike-graph-service:3.3.3-slim_20261021T003142Z 3.3.3-slim latest-slim'
 )
 
 error() {
@@ -31,29 +27,18 @@ show_help() {
     cat <<EOF
 Usage: $0 [OPTIONS]
 
-Retag the pinned Docker Hub images as :latest.
+Copy each source tag onto the listed dest tags with docker buildx imagetools.
+That keeps both amd64 and arm64; a local docker tag + push would not.
 
 Default on a Mac: dispatch ${WORKFLOW} on ${REPO}, which logs in with
-org secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN. Those values cannot be
-downloaded locally.
+org secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN.
 
 Options:
   --dry-run       Print docker commands / dispatch with dry-run=true
   --dispatch      Force GitHub Actions dispatch (default on a laptop)
-  --docker        Run docker pull/push on this machine (needs a token)
+  --docker        Run docker commands on this machine (needs a token)
   --skip-login    Do not docker login (used by the Actions workflow)
   --help, -h      Show this help
-
-Environment:
-  GH_REPO              GitHub repo to dispatch (default: ${REPO})
-  GH_REF               Git ref that contains the workflow (default: current branch)
-  DOCKERHUB_TOKEN      Only for --docker
-  DOCKERHUB_USERNAME   Only for --docker (default: aerospike)
-
-Examples:
-  $0 --dry-run
-  $0
-  DOCKERHUB_TOKEN='dckr_pat_...' $0 --docker
 EOF
 }
 
@@ -147,6 +132,7 @@ dispatch_workflow() {
 
 retag_with_docker() {
     command -v docker >/dev/null 2>&1 || error "docker is not installed or not on PATH"
+    docker buildx imagetools --help >/dev/null 2>&1 || error "docker buildx imagetools is required to copy multi-arch tags"
 
     if [[ $SKIP_LOGIN != true && $DRY_RUN != true ]]; then
         if [[ -n ${DOCKERHUB_TOKEN-} ]]; then
@@ -159,25 +145,25 @@ retag_with_docker() {
         echo "[dry-run] would docker login --username ${USERNAME}"
     fi
 
-    local src repo latest
-    for src in "${IMAGES[@]}"; do
+    local entry src repo dest
+    local -a create_args
+    for entry in "${RETAGS[@]}"; do
+        # shellcheck disable=SC2086
+        set -- $entry
+        src="$1"
+        shift
         repo="${src%:*}"
-        latest="${repo}:latest"
-
-        echo "==> $src -> $latest"
-        run docker pull "$src"
-
-        # imagetools copies the full manifest list (amd64+arm64) to :latest.
-        # A local docker tag + push on macOS would publish only the pulled platform.
-        if docker buildx imagetools --help >/dev/null 2>&1; then
-            run docker buildx imagetools create --tag "$latest" "$src"
-        else
-            run docker tag "$src" "$latest"
-            run docker push "$latest"
-        fi
+        create_args=(docker buildx imagetools create)
+        echo "==> $src"
+        for dest in "$@"; do
+            create_args+=(--tag "${repo}:${dest}")
+            echo "    -> ${repo}:${dest}"
+        done
+        create_args+=("$src")
+        run "${create_args[@]}"
     done
 
-    echo "Done. Pushed :latest for ${#IMAGES[@]} images."
+    echo "Done. Copied ${#RETAGS[@]} source tags."
 }
 
 if [[ $DOCKER_MODE == true || $SKIP_LOGIN == true || -n ${GITHUB_ACTIONS-} ]]; then
