@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copy existing Docker Hub tags onto extra names, preserving the multi-arch
-# manifest. Org credentials (DOCKERHUB_USERNAME / DOCKERHUB_TOKEN) are only
-# available in Actions on aerospike/shared-workflows.
+# manifest. Actions login uses AEROSPIKE_DOCKER_ORG_NAME /
+# AEROSPIKE_DOCKER_ORG_RW_TOKEN, the same Hub org token as asadm/aql.
 set -euo pipefail
 
 USERNAME="${DOCKERHUB_USERNAME:-aerospike}"
@@ -31,7 +31,7 @@ Copy each source tag onto the listed dest tags with docker buildx imagetools.
 That keeps both amd64 and arm64; a local docker tag + push would not.
 
 Default on a Mac: dispatch ${WORKFLOW} on ${REPO}, which logs in with
-org secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN.
+the Hub org token (AEROSPIKE_DOCKER_ORG_RW_TOKEN).
 
 Options:
   --dry-run       Print docker commands / dispatch with dry-run=true
@@ -104,7 +104,7 @@ dispatch_workflow() {
     fi
 
     echo "Dispatching ${WORKFLOW} on ${REPO}@${ref} (dry-run=${dry_input})"
-    echo "This run uses org secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN."
+    echo "This run uses AEROSPIKE_DOCKER_ORG_NAME / AEROSPIKE_DOCKER_ORG_RW_TOKEN."
 
     local before=""
     before="$(gh run list --repo "$REPO" --workflow "$WORKFLOW" --branch "$ref" --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)"
