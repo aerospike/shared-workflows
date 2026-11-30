@@ -16,10 +16,11 @@ setup() {
     sed "s#/tmp/docker-secrets#${SECRETS_DIR}#g" "$STEP_SOURCE" > "$STEP"
 }
 
-# write_secrets <build-secrets-json> [jf-go-repo]
+# write_secrets <build-secrets-json> [jf-go-repo] [jfrog-token-secret]
 write_secrets() {
     OIDC_USER='ci@example.com' OIDC_TOKEN='t:k/+' \
         JF_GO_REPO="${2:-}" JF_REGISTRY_BASE=artifact.aerospike.io \
+        JFROG_TOKEN_SECRET="${3:-true}" \
         BUILD_SECRETS_JSON="$1" \
         GITHUB_ENV="${BATS_TEST_TMPDIR}/github_env" run bash "$STEP"
 }
@@ -34,6 +35,20 @@ write_secrets() {
     cmp "${SECRETS_DIR}/goproxy" \
         <(printf '%s' 'https://ci%40example.com:t%3Ak%2F%2B@artifact.aerospike.io/artifactory/api/go/platforms-go-virtual')
     [ "$(ls "$SECRETS_DIR" | tr '\n' ' ')" = "goproxy gpg_public_key jfrog_token token " ]
+}
+
+@test "jfrog-token-secret false leaves out jfrog_token and keeps the caller's secrets" {
+    write_secrets '{"token": "abc123"}' platforms-go-virtual false
+    [ "$status" -eq 0 ]
+    [ "$(ls "$SECRETS_DIR" | tr '\n' ' ')" = "goproxy token " ]
+    ! grep -q jfrog_token "${BATS_TEST_TMPDIR}/github_env"
+}
+
+@test "jfrog-token-secret false with no other secrets passes no secret files" {
+    write_secrets '{}' '' false
+    [ "$status" -eq 0 ]
+    [ -z "$(ls -A "$SECRETS_DIR")" ]
+    [ "$(cat "${BATS_TEST_TMPDIR}/github_env")" = $'BUILD_SECRET_FILES<<EOF\nEOF' ]
 }
 
 @test "rejects a key that is not a plain filename" {

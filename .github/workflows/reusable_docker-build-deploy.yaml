@@ -81,6 +81,12 @@ on:
         type: string
         default: https://artifact.aerospike.io
         description: Base JFrog Artifactory URL
+      jfrog-token-secret:
+        type: boolean
+        default: true
+        description: >-
+          Mount the JFrog OIDC token as the jfrog_token build secret. Set false
+          when the Dockerfile doesn't read it, so no RUN step can.
       labels-json:
         type: string
         default: "{}"
@@ -548,7 +554,8 @@ jobs:
           to_kv() { jq -r 'to_entries|map("\(.key)=\(.value)")|.[]'; }
 
           # Build-args persist in image history and in provenance. The JFrog
-          # token reaches the build through the jfrog_token secret-file mount.
+          # token reaches the build only through the jfrog_token secret-file
+          # mount, and only when jfrog-token-secret is true.
           build_args="$(to_kv <<<"$BUILD_ARGS_JSON")"
 
           # User labels override the generated OCI set.
@@ -583,11 +590,14 @@ jobs:
           BUILD_SECRETS_JSON: ${{ secrets.build-secrets-json }}
           JF_GO_REPO: ${{ inputs.jf-go-repo }}
           JF_REGISTRY_BASE: ${{ inputs.jf-registry-base }}
+          JFROG_TOKEN_SECRET: ${{ inputs.jfrog-token-secret }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/docker-secrets
 
-          printf '%s' "$OIDC_TOKEN" > /tmp/docker-secrets/jfrog_token
+          if [ "$JFROG_TOKEN_SECRET" = true ]; then
+            printf '%s' "$OIDC_TOKEN" > /tmp/docker-secrets/jfrog_token
+          fi
 
           jf_go_repo="${JF_GO_REPO:-}"
           if [ -n "$jf_go_repo" ]; then
@@ -613,7 +623,11 @@ jobs:
             done
           fi
 
-          chmod 600 /tmp/docker-secrets/*
+          # With jfrog-token-secret false and no other secrets the directory is
+          # empty, and the bare glob would make chmod fail.
+          if [ -n "$(ls -A /tmp/docker-secrets)" ]; then
+            chmod 600 /tmp/docker-secrets/*
+          fi
 
           secret_files=""
           for f in /tmp/docker-secrets/*; do
