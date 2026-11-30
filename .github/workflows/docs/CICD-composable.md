@@ -72,6 +72,8 @@ When you use `reusable_deploy-artifacts.yaml` followed by `reusable_create-relea
 
 **Permissions:** caller workflows need `contents: read` and `id-token: write`.
 
+**Concurrency:** add a `concurrency` block so a new push to a pull request cancels the superseded run. See [Concurrency and path filters](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/CICD-standard.md#concurrency-and-path-filters) for the group expression and the path-filter caveat for required checks.
+
 ### Key concepts
 
 **Build IDs.** The `jf-build-id` ties build-info together across stages. Use `${{ github.run_id }}-${{ github.run_attempt }}` as the base. Each build job adds a unique suffix; the deploy job uses the base without the suffix.
@@ -120,7 +122,10 @@ sign:
   with:
     gh-unsigned-artifacts: build-artifacts
     gh-workflows-ref: v3.2.0
-  secrets: inherit
+  secrets:
+    gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+    gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+    gpg-key-pass: ${{ secrets.GPG_PASS }}
 ```
 
 The `if: always() && !cancelled() && !failure()` on the GPG sign job ensures it runs even when `sign-mac` is skipped (a skipped needed job would otherwise silently skip the downstream job too).
@@ -150,7 +155,10 @@ sign:
   with:
     gh-unsigned-artifacts: build-artifacts
     gh-workflows-ref: v3.2.0
-  secrets: inherit
+  secrets:
+    gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+    gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+    gpg-key-pass: ${{ secrets.GPG_PASS }}
 ```
 
 See [example_win-signing.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_win-signing.yaml) for a full Windows-signing pipeline.
