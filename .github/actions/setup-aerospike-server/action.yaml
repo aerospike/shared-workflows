@@ -9,6 +9,13 @@ inputs:
     description: Aerospike Docker image tag (version)
     required: false
     default: latest
+  server-digest:
+    description: >
+      Image digest (sha256:...) to run instead of resolving server-tag. Pass
+      the server-digest output of an earlier run to repeat it against the
+      same server build.
+    required: false
+    default: ""
   num-nodes:
     description: Number of cluster nodes (1+)
     required: false
@@ -149,6 +156,12 @@ inputs:
     default: "false"
 
 outputs:
+  server-image:
+    description: Server image the containers run, pinned by digest (registry/repo@sha256:...)
+    value: ${{ steps.resolve-image.outputs.image }}
+  server-digest:
+    description: Digest of the server image the containers run
+    value: ${{ steps.resolve-image.outputs.digest }}
   container-names:
     description: Comma-separated container names
     value: ${{ steps.start-containers.outputs.container-names }}
@@ -238,6 +251,21 @@ runs:
         registry: ${{ inputs.container-repo-url }}
         username: ${{ steps.jf.outputs.oidc-user }}
         password: ${{ steps.jf.outputs.oidc-token }}
+
+    - name: Resolve server image digest
+      id: resolve-image
+      shell: bash
+      env:
+        REGISTRY: ${{ inputs.container-repo-url }}
+        SERVER_CONTAINER_REPO: ${{ inputs.server-container-repo }}
+        SERVER_TAG: ${{ inputs.server-tag }}
+        SERVER_DIGEST: ${{ inputs.server-digest }}
+      run: |
+        "${{ github.action_path }}/resolve-server-image.sh" \
+          --registry "$REGISTRY" \
+          --repo "$SERVER_CONTAINER_REPO" \
+          --tag "$SERVER_TAG" \
+          --digest "$SERVER_DIGEST" | tee -a "$GITHUB_OUTPUT"
 
     - name: Create volumes to send TLS files and server config file to the server
       id: server-volume
@@ -465,7 +493,7 @@ runs:
           --base-port "${{ inputs.base-port }}" \
           --container-name-prefix "${{ inputs.container-name-prefix }}" \
           --service-port "${{ inputs.service-port }}" \
-          --image "${{ inputs.container-repo-url }}/${{ inputs.server-container-repo }}:${{ inputs.server-tag }}" \
+          --image "${{ steps.resolve-image.outputs.image }}" \
           --network "${{ inputs.network-name }}" \
           --features-path "${{ steps.prepare-config.outputs.features-path }}" \
           --config-path "${{ steps.prepare-config.outputs.config-path }}" \
@@ -510,38 +538,43 @@ runs:
           --tools-image "${{ inputs.container-repo-url }}/database-docker-virtual/aerospike-tools:${{ inputs.tools-tag }}" \
           --network "${{ inputs.network-name }}"
 
-    - name: Print Aerospike server version
+    - name: Report Aerospike server image
       shell: bash
+      env:
+        REPOSITORY: ${{ inputs.container-repo-url }}/${{ inputs.server-container-repo }}
+        SERVER_TAG: ${{ inputs.server-tag }}
+        SERVER_DIGEST_INPUT: ${{ inputs.server-digest }}
+        SERVER_DIGEST: ${{ steps.resolve-image.outputs.digest }}
+        FIRST_CONTAINER: ${{ inputs.container-name-prefix }}-1
       run: |
         if [[ "$ENABLE_BASH_TRACE_MODE" == "true" ]]; then
           set -x
         fi
 
-        image="${{ inputs.container-repo-url }}/${{ inputs.server-container-repo }}:${{ inputs.server-tag }}"
-        first_container="${{ inputs.container-name-prefix }}-1"
-
-        echo "============================================"
-        echo "Aerospike Server Image"
-        echo "============================================"
-        echo "Aerospike server image: ${image}"
-        echo "Aerospike server image tag: ${{ inputs.server-tag }}"
-        echo ""
-
-        echo "============================================"
-        echo "Aerospike Server Version (from container)"
-        echo "============================================"
-        if version_output=$(docker exec "$first_container" asd --version 2>&1); then
-          echo "Aerospike server version: ${version_output}"
-        else
-          echo "::warning::Could not retrieve Aerospike server version via 'asd --version': ${version_output}"
-          # Fall back to checking container logs for the version line
-          if log_version=$(docker logs "$first_container" 2>&1 | grep -m1 'Aerospike'); then
-            echo "Aerospike server version (from logs): ${log_version}"
-          else
-            echo "::warning::Could not determine Aerospike server version from container logs either"
-          fi
+        tag="$SERVER_TAG"
+        if [[ -n "$SERVER_DIGEST_INPUT" ]]; then
+          tag="not used (server-digest set)"
         fi
-        echo "============================================"
+
+        if ! version=$(docker exec "$FIRST_CONTAINER" asd --version 2>&1); then
+          echo "::warning::Could not retrieve Aerospike server version via 'asd --version': ${version}"
+          version=$(docker logs "$FIRST_CONTAINER" 2>&1 | grep -m1 'Aerospike') || version="unknown"
+        fi
+
+        echo "Aerospike server image: ${REPOSITORY}"
+        echo "Aerospike server tag: ${tag}"
+        echo "Aerospike server digest: ${SERVER_DIGEST}"
+        echo "Aerospike server version: ${version}"
+
+        {
+          echo "### Aerospike Server"
+          echo ""
+          echo "| Image | Tag | Digest | Version |"
+          echo "| --- | --- | --- | --- |"
+          echo "| \`${REPOSITORY}\` | ${tag} | \`${SERVER_DIGEST}\` | ${version} |"
+          echo ""
+          echo "Set \`server-digest: ${SERVER_DIGEST}\` to run against this server build again."
+        } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Setup strong consistency
       if: inputs.enable-strong-consistency == 'true'

@@ -93,43 +93,46 @@ With `server-edition: auto`, the action infers `enterprise` from repositories na
 
 ## Inputs
 
-| Input                          | Required | Default                                               | Description                                                                                 |
-| ------------------------------ | -------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `oidc-provider`                | Yes      |                                                       | JFrog OIDC provider name                                                                    |
-| `oidc-audience`                | Yes      |                                                       | JFrog OIDC audience                                                                         |
-| `server-tag`                   | No       | `latest`                                              | Aerospike Server Docker image tag                                                           |
-| `num-nodes`                    | No       | `1`                                                   | Number of cluster nodes                                                                     |
-| `start-nodes`                  | No       | `num-nodes`                                           | Start only the first N nodes. See [Starting nodes later](#starting-nodes-later)             |
-| `container-name-prefix`        | No       | `aerospike`                                           | Container name prefix (nodes: `prefix-1`, `prefix-2`, ...)                                  |
-| `features-file`                | No       |                                                       | Path to `features.conf` on the runner                                                       |
-| `features-content`             | No       |                                                       | Raw `features.conf` content (e.g., from a secret). Ignored if `features-file` is set        |
-| `config-file`                  | No       |                                                       | Path to `aerospike.conf` on the runner. See [Per-node config](#per-node-config)             |
-| `config-content`               | No       |                                                       | Raw `aerospike.conf` content. Ignored if `config-file` is set                               |
-| `env-vars`                     | No       |                                                       | Semicolon-delimited `KEY=VALUE` pairs passed as `-e` flags. Use `\;` for literal semicolons |
-| `extra-hosts`                  | No       |                                                       | Comma-separated `name:ip` entries passed as `--add-host` to every node                      |
-| `network-name`                 | No       | `aerospike-net`                                       | Docker network name                                                                         |
-| `network-subnet`               | No       |                                                       | IPv4 /24 subnet, a fixed IP per node. See [Starting nodes later](#starting-nodes-later)     |
-| `base-port`                    | No       | `3000`                                                | Base host port (node N maps to `base-port + N - 1`)                                         |
-| `service-port`                 | No       | `3000`                                                | Aerospike service port inside the container (must match `aerospike.conf`)                   |
-| `publish-ports`                | No       | `true`                                                | Publish container ports to the runner host. Set `false` for L2 discovery topologies         |
-| `startup-timeout`              | No       | `30`                                                  | Seconds to wait for node readiness and cluster formation                                    |
-| `enable-tls`                   | No       | `false`                                               | Enable TLS on Aerospike Server containers                                                   |
-| `tls-base-port`                | No       | `4333`                                                | Base host TLS port (node N maps to `tls-base-port + N - 1`)                                 |
-| `tls-cert-cn`                  | No       | `aerospike-tls`                                       | Common Name on the generated server certificate                                             |
-| `include-tls-name-san`         | No       | `true`                                                | Include `aerospike-tls` as a DNS SAN. Set `false` to leave it only in the CN                |
-| `enable-security`              | No       | `false`                                               | Enable Aerospike security (authentication with default admin/admin credentials)             |
-| `enable-strong-consistency`    | No       | `false`                                               | Enable strong consistency on the `test` namespace. Requires a features file                 |
-| `sc-stability-timeout-seconds` | No       | `30`                                                  | Seconds to wait for SC cluster stability after roster setup                                 |
-| `tools-tag`                    | No       | `12.1.1_2`                                            | Aerospike tools Docker image tag                                                            |
-| `container-repo-url`           | No       | `aerospike.jfrog.io`                                  | Docker registry hostname                                                                    |
-| `server-container-repo`        | No       | `database-docker-virtual/aerospike-server-enterprise` | Image repository path                                                                       |
-| `server-edition`               | No       | `auto`                                                | Server edition: `auto`, `enterprise`, or `community`; set explicitly for custom repo names  |
-| `jfrog-platform-url`           | No       | `https://aerospike.jfrog.io`                          | JFrog platform URL                                                                          |
+| Input                          | Required | Default                                               | Description                                                                                             |
+| ------------------------------ | -------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `oidc-provider`                | Yes      |                                                       | JFrog OIDC provider name                                                                                |
+| `oidc-audience`                | Yes      |                                                       | JFrog OIDC audience                                                                                     |
+| `server-tag`                   | No       | `latest`                                              | Aerospike Server Docker image tag                                                                       |
+| `server-digest`                | No       |                                                       | Image digest (`sha256:...`) to run instead of resolving `server-tag`. See [Server build](#server-build) |
+| `num-nodes`                    | No       | `1`                                                   | Number of cluster nodes                                                                                 |
+| `start-nodes`                  | No       | `num-nodes`                                           | Start only the first N nodes. See [Starting nodes later](#starting-nodes-later)                         |
+| `container-name-prefix`        | No       | `aerospike`                                           | Container name prefix (nodes: `prefix-1`, `prefix-2`, ...)                                              |
+| `features-file`                | No       |                                                       | Path to `features.conf` on the runner                                                                   |
+| `features-content`             | No       |                                                       | Raw `features.conf` content (e.g., from a secret). Ignored if `features-file` is set                    |
+| `config-file`                  | No       |                                                       | Path to `aerospike.conf` on the runner. See [Per-node config](#per-node-config)                         |
+| `config-content`               | No       |                                                       | Raw `aerospike.conf` content. Ignored if `config-file` is set                                           |
+| `env-vars`                     | No       |                                                       | Semicolon-delimited `KEY=VALUE` pairs passed as `-e` flags. Use `\;` for literal semicolons             |
+| `extra-hosts`                  | No       |                                                       | Comma-separated `name:ip` entries passed as `--add-host` to every node                                  |
+| `network-name`                 | No       | `aerospike-net`                                       | Docker network name                                                                                     |
+| `network-subnet`               | No       |                                                       | IPv4 /24 subnet, a fixed IP per node. See [Starting nodes later](#starting-nodes-later)                 |
+| `base-port`                    | No       | `3000`                                                | Base host port (node N maps to `base-port + N - 1`)                                                     |
+| `service-port`                 | No       | `3000`                                                | Aerospike service port inside the container (must match `aerospike.conf`)                               |
+| `publish-ports`                | No       | `true`                                                | Publish container ports to the runner host. Set `false` for L2 discovery topologies                     |
+| `startup-timeout`              | No       | `30`                                                  | Seconds to wait for node readiness and cluster formation                                                |
+| `enable-tls`                   | No       | `false`                                               | Enable TLS on Aerospike Server containers                                                               |
+| `tls-base-port`                | No       | `4333`                                                | Base host TLS port (node N maps to `tls-base-port + N - 1`)                                             |
+| `tls-cert-cn`                  | No       | `aerospike-tls`                                       | Common Name on the generated server certificate                                                         |
+| `include-tls-name-san`         | No       | `true`                                                | Include `aerospike-tls` as a DNS SAN. Set `false` to leave it only in the CN                            |
+| `enable-security`              | No       | `false`                                               | Enable Aerospike security (authentication with default admin/admin credentials)                         |
+| `enable-strong-consistency`    | No       | `false`                                               | Enable strong consistency on the `test` namespace. Requires a features file                             |
+| `sc-stability-timeout-seconds` | No       | `30`                                                  | Seconds to wait for SC cluster stability after roster setup                                             |
+| `tools-tag`                    | No       | `12.1.1_2`                                            | Aerospike tools Docker image tag                                                                        |
+| `container-repo-url`           | No       | `aerospike.jfrog.io`                                  | Docker registry hostname                                                                                |
+| `server-container-repo`        | No       | `database-docker-virtual/aerospike-server-enterprise` | Image repository path                                                                                   |
+| `server-edition`               | No       | `auto`                                                | Server edition: `auto`, `enterprise`, or `community`; set explicitly for custom repo names              |
+| `jfrog-platform-url`           | No       | `https://aerospike.jfrog.io`                          | JFrog platform URL                                                                                      |
 
 ## Outputs
 
 | Output              | Description                                                                   |
 | ------------------- | ----------------------------------------------------------------------------- |
+| `server-image`      | Server image the nodes run, pinned by digest (`registry/repo@sha256:...`)     |
+| `server-digest`     | Digest of the server image the nodes run                                      |
 | `container-names`   | Comma-separated container names (e.g., `aerospike-1,aerospike-2,aerospike-3`) |
 | `network-name`      | Docker network name                                                           |
 | `service-ports`     | Comma-separated host ports (e.g., `3000,3001,3002`)                           |
@@ -137,6 +140,22 @@ With `server-edition: auto`, the action infers `enterprise` from repositories na
 | `tls-cert-dir`      | Directory containing generated TLS certs (empty if TLS disabled)              |
 
 When `publish-ports` is `false`, the action still reports `service-ports` / `tls-service-ports` as the calculated host-port numbers, but it does not bind them. Use this for L2 discovery tests so a client running on the runner cannot connect through localhost mappings. Isolation from node IPs still requires running the client in a container that is not on the Aerospike network.
+
+## Server build
+
+The action resolves `server-tag` to an image digest before it starts any node, and every node runs that digest. The job summary and the `server-digest` output name the digest, so a failure can be traced to one server build after the tag has moved.
+
+To run against the same build again, pass the digest instead of a tag. `server-tag` is ignored when `server-digest` is set.
+
+```yaml
+- uses: ./.github/actions/setup-aerospike-server
+  with:
+    server-digest: sha256:7144a0f1bf0d7e6f7d0b728b265e85e28a14d63666d1ecf81716358c452ad7f7
+    oidc-provider: ${{ vars.JFROG_OIDC_PROVIDER }}
+    oidc-audience: ${{ vars.JFROG_OIDC_AUDIENCE }}
+```
+
+The default `server-container-repo` is in `database-docker-virtual`, which lists the dev, test and stage repositories ahead of PROD. A floating tag such as `latest` or `8.2` resolves to the newest build the caller's JFrog identity can read, which is a dev build when that identity can read the dev repository. To test against released builds only, set `server-container-repo` to `docker/aerospike-server-enterprise` or `docker/aerospike-server`.
 
 ## Multi-Node Clustering
 
