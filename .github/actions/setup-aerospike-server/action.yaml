@@ -256,16 +256,16 @@ runs:
       id: resolve-image
       shell: bash
       env:
-        REGISTRY: ${{ inputs.container-repo-url }}
-        SERVER_CONTAINER_REPO: ${{ inputs.server-container-repo }}
+        REPOSITORY: ${{ inputs.container-repo-url }}/${{ inputs.server-container-repo }}
         SERVER_TAG: ${{ inputs.server-tag }}
         SERVER_DIGEST: ${{ inputs.server-digest }}
       run: |
-        "${{ github.action_path }}/resolve-server-image.sh" \
-          --registry "$REGISTRY" \
-          --repo "$SERVER_CONTAINER_REPO" \
-          --tag "$SERVER_TAG" \
-          --digest "$SERVER_DIGEST" | tee -a "$GITHUB_OUTPUT"
+        digest="$SERVER_DIGEST"
+        if [[ -z "$digest" ]]; then
+          digest=$(docker buildx imagetools inspect "$REPOSITORY:$SERVER_TAG" --format '{{.Manifest.Digest}}')
+        fi
+        echo "image=$REPOSITORY@$digest" | tee -a "$GITHUB_OUTPUT"
+        echo "digest=$digest" | tee -a "$GITHUB_OUTPUT"
 
     - name: Create volumes to send TLS files and server config file to the server
       id: server-volume

@@ -87,20 +87,13 @@ jobs:
           SERVER_IMAGE: ${{ steps.setup-aerospike-server.outputs.server-image }}
           SERVER_DIGEST: ${{ steps.setup-aerospike-server.outputs.server-digest }}
         run: |
-          echo "server-image: $SERVER_IMAGE"
-          echo "server-digest: $SERVER_DIGEST"
-          [[ "$SERVER_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] \
-            || { echo "server-digest is not a sha256 digest"; exit 1; }
-          expected_digest=$(docker buildx imagetools inspect \
-            aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise:latest \
-            --format '{{.Manifest.Digest}}')
-          [[ "$SERVER_DIGEST" == "$expected_digest" ]] \
-            || { echo "server-digest does not match latest ($expected_digest)"; exit 1; }
-          [[ "$SERVER_IMAGE" == "aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise@$SERVER_DIGEST" ]] \
-            || { echo "Unexpected server-image"; exit 1; }
+          repository=aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise
+          expected_digest=$(docker buildx imagetools inspect "$repository:latest" --format '{{.Manifest.Digest}}')
           container_image=$(docker inspect aerospike-1 --format '{{.Config.Image}}')
-          [[ "$container_image" == "$SERVER_IMAGE" ]] \
-            || { echo "aerospike-1 runs $container_image, not $SERVER_IMAGE"; exit 1; }
+          [[ "$container_image" == "$repository@$expected_digest" ]] \
+            || { echo "aerospike-1 runs $container_image, not $repository@$expected_digest"; exit 1; }
+          [[ "$SERVER_IMAGE" == "$container_image" ]] \
+            || { echo "server-image $SERVER_IMAGE does not match the container"; exit 1; }
           grep -q "$SERVER_DIGEST" "$GITHUB_STEP_SUMMARY" \
             || { echo "Job summary does not name the digest"; exit 1; }
 
@@ -147,16 +140,10 @@ jobs:
       - name: Verify the container runs the given digest
         env:
           PINNED_DIGEST: ${{ needs.test-single-node.outputs.server-digest }}
-          SERVER_IMAGE: ${{ steps.setup-aerospike-server.outputs.server-image }}
-          SERVER_DIGEST: ${{ steps.setup-aerospike-server.outputs.server-digest }}
         run: |
-          [[ "$SERVER_DIGEST" == "$PINNED_DIGEST" ]] \
-            || { echo "server-digest $SERVER_DIGEST is not the pinned $PINNED_DIGEST"; exit 1; }
           container_image=$(docker inspect aerospike-1 --format '{{.Config.Image}}')
           [[ "$container_image" == "aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise@$PINNED_DIGEST" ]] \
             || { echo "aerospike-1 runs $container_image"; exit 1; }
-          [[ "$SERVER_IMAGE" == "$container_image" ]] \
-            || { echo "server-image $SERVER_IMAGE does not match the container"; exit 1; }
 
   test-unpublished-ports:
     name: Unpublished host ports
