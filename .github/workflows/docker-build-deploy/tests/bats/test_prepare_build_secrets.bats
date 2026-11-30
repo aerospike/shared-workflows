@@ -38,9 +38,9 @@ write_secrets() {
 }
 
 @test "jfrog-token-secret false leaves out jfrog_token and keeps the caller's secrets" {
-    write_secrets '{"token": "abc123"}' platforms-go-virtual false
+    write_secrets '{"token": "abc123"}' '' false
     [ "$status" -eq 0 ]
-    [ "$(ls "$SECRETS_DIR" | tr '\n' ' ')" = "goproxy token " ]
+    [ "$(ls "$SECRETS_DIR" | tr '\n' ' ')" = "token " ]
     ! grep -q jfrog_token "${BATS_TEST_TMPDIR}/github_env"
 }
 

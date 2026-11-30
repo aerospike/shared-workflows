@@ -40,7 +40,7 @@ jobs:
 - `jf-registry` (string, optional): Deprecated and will be removed. The run fails unless it equals `{jf-registry-base}/{jf-project}{repo-scope}`
 - `jf-registry-base` (string, default `artifact.aerospike.io`): Registry hostname (no repo path) for the push, the BuildKit pull, and `jf-go-repo`
 - `jf-url` (string, default `https://artifact.aerospike.io`): Base JFrog Artifactory URL
-- `jfrog-token-secret` (boolean, default `true`): Mount the JFrog OIDC token as the `jfrog_token` build secret. Set `false` when the Dockerfile doesn't read it. See [Build Secrets](#build-secrets)
+- `jfrog-token-secret` (boolean, default `true`): Mount the JFrog OIDC token as the `jfrog_token` build secret. Set `false` when the Dockerfile doesn't read it. The run fails if it is `false` and `jf-go-repo` is set. See [Build Secrets](#build-secrets)
 - `labels-json` (string, default `{}`): JSON object of image labels (e.g., `{"com.aerospike.version":"7.0.0","com.aerospike.release":"stable","maintainer":"Aerospike"}`)
 - `no-cache` (boolean, default `false`): Build every layer without reading the build cache (pass-through to docker/build-push-action). See [Multi-arch build and caching](#multi-arch-build-and-caching)
 - `oidc-audience` (string, default `aerospike`): OIDC audience value for token
@@ -198,7 +198,7 @@ Limits of this input:
   build, which is how [aerospike-tools.docker](https://github.com/aerospike/aerospike-tools.docker/blob/master/Dockerfile#L26)
   and [aerospike-server.docker](https://github.com/aerospike/aerospike-server.docker/blob/master/scripts/deb/install.sh#L49-L50)
   install a released package: take the URL as a build arg, fetch it, verify a pinned checksum. For
-  authenticated fetches from Artifactory the `jfrog_token` build secret is already mounted (see
+  authenticated fetches from Artifactory, use the `jfrog_token` build secret (see
   [Build Secrets](#build-secrets)).
 - **Verify what it delivers.** Integrity is the caller's. Verify signatures or checksums in the job
   that produces the artifact, before the image build consumes it.
@@ -210,7 +210,7 @@ traffic uses the runtime token that every job receives, which is why this needs 
 
 ## Build Secrets
 
-The workflow automatically injects the JFrog OIDC token as a Docker build secret (`jfrog_token`), available in every build without any configuration. The token is provided **only** as a secret-mount: there is no `JFROG_TOKEN` build-arg. Build-args persist in image history and provenance, so the token is never passed that way.
+The workflow mounts the JFrog OIDC token as the `jfrog_token` build secret unless `jfrog-token-secret` is `false`. Set it to `false` when the Dockerfile doesn't read the token, so no RUN step can. The token is provided **only** as a secret mount: there is no `JFROG_TOKEN` build-arg. Build-args persist in image history and provenance, so the token is never passed that way.
 
 ### Using the JFrog token secret
 
@@ -224,7 +224,7 @@ Secrets mounted via `--mount=type=secret` are never persisted in image layers or
 
 ### Private Go modules via GOPROXY
 
-Set `jf-go-repo` to automatically construct an authenticated GOPROXY URL as a build secret:
+Set `jf-go-repo` to automatically construct an authenticated GOPROXY URL as a build secret. The URL contains the JFrog OIDC token, so the run fails if `jf-go-repo` is set and `jfrog-token-secret` is `false`:
 
 ```yaml
 jobs:
