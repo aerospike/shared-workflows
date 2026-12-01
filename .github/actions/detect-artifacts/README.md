@@ -5,17 +5,17 @@ Runs [`detect_types.sh`](../../workflows/deploy-artifacts/detect_types.sh): cont
 ## Prerequisites
 
 - Merged build tree on disk (for example from [`collect-build-artifacts`](../collect-build-artifacts) or a `download-artifact` step with the same layout).
-- `detect_types.sh` and its sibling scripts (`package_utils.sh`, `type_registry.sh`, `upload_utils.sh`, `type_detection.sh`) plus `../lib/helm-helpers.sh` and `../lib/maven-helpers.sh` available. Checkout **shared-workflows** at `gh-workflows-ref` (full or sparse-checkout including both `.github/workflows/deploy-artifacts/` and `.github/workflows/lib/`).
+- No shared-workflows checkout. The action runs `detect_types.sh` from its own repository at the ref in `uses:`. Set `script-path` only to run a different copy.
 
 Runner tools used by detectors: `jq`, `tar`, `unzip`, `xmllint` (for Maven POM detection). Typical GitHub-hosted Ubuntu images include these.
 
 ## Inputs
 
-| Input           | Required | Default                                              | Description                            |
-| --------------- | -------- | ---------------------------------------------------- | -------------------------------------- |
-| `script-path`   | No       | `.github/workflows/deploy-artifacts/detect_types.sh` | Path to `detect_types.sh`              |
-| `artifacts-dir` | No       | `build-artifacts`                                    | Root directory to scan                 |
-| `working-dir`   | No       | _(empty)_                                            | If set, `--working-dir` for the script |
+| Input           | Required | Default           | Description                                                                         |
+| --------------- | -------- | ----------------- | ----------------------------------------------------------------------------------- |
+| `script-path`   | No       | _(empty)_         | Path to `detect_types.sh`. Empty runs the copy in this action's repository and ref. |
+| `artifacts-dir` | No       | `build-artifacts` | Root directory to scan                                                              |
+| `working-dir`   | No       | _(empty)_         | If set, `--working-dir` for the script                                              |
 
 ## Outputs
 
@@ -66,19 +66,12 @@ Leave the property unset for Docker Hub. Set `docker` when that destination shou
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
-    with:
-      repository: aerospike/shared-workflows
-      ref: ${{ inputs.gh-workflows-ref }}
-      path: shared-workflows
   - uses: actions/download-artifact@v4
     with:
       name: build-artifacts
       path: build-artifacts
   - id: detect-artifacts
     uses: aerospike/shared-workflows/.github/actions/detect-artifacts@v3
-    with:
-      script-path: shared-workflows/.github/workflows/deploy-artifacts/detect_types.sh
   - name: Detected artifacts
     run: |
       echo "Structured dir: ${{ steps.detect-artifacts.outputs.structured-artifacts-dir }}"
