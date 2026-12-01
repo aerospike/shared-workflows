@@ -27,7 +27,7 @@ on:
         description: Slack channel name or ID for a live post
         required: false
         type: string
-        default: "#test"
+        default: "#dev-infra-bot-testing"
 
 permissions:
   contents: read
