@@ -19,6 +19,7 @@ setup() {
     export KIND_NODE_IMAGE=kindest/node:v1.35.0
     export ALTERNATE_ACCESS=configuredIP
     export MULTI_POD_PER_HOST=true
+    export SKIP_COREDNS_ENTRY=false
     export CALLS="$TEST_TMPDIR/calls"
     export HOSTS_FILE="$TEST_TMPDIR/hosts"
     export CRD_ENUM='["pod","hostInternal","hostExternal","configuredIP","customInterface"]'
@@ -40,6 +41,7 @@ EOF
 echo "kubectl $*" >>"$CALLS"
 case "$*" in
 *"get crd"*) printf '%s' "$CRD_ENUM" ;;
+*"get cm coredns"*) printf '.:53 {\n    errors\n}\n' ;;
 *"get nodes"*) printf '172.18.0.2' ;;
 esac
 EOF
@@ -190,6 +192,13 @@ teardown() {
     [[ "$output" == *"multi-pod-per-host must be true or false"* ]]
 }
 
+@test "prepare rejects skip-coredns-entry other than true or false" {
+    SKIP_COREDNS_ENTRY=yes run "$ENTRYPOINT" prepare
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"skip-coredns-entry must be true or false"* ]]
+}
+
 @test "prepare rejects multi-pod-per-host false with configuredIP" {
     MULTI_POD_PER_HOST=false run "$ENTRYPOINT" prepare
 
@@ -266,14 +275,23 @@ teardown() {
 
     [ "$status" -eq 0 ]
     grep -qx 'kubectl label nodes --all aerospike.com/configured-alternate-access-address=as-endpoint.test --overwrite' "$CALLS"
-    grep -qx '172.18.0.2 as-endpoint.test' "$HOSTS_FILE"
+    grep -q '172.18.0.2 as-endpoint.test' "$WORK_DIR/Corefile"
 }
 
-@test "networkLoadBalancer labels no node and adds the runner hosts entry" {
+@test "networkLoadBalancer labels no node and keeps the CoreDNS entry" {
     ALTERNATE_ACCESS=networkLoadBalancer run_function 'prepare_node'
 
     [ "$status" -eq 0 ]
     ! grep -q 'kubectl label' "$CALLS" || false
+    grep -q '172.18.0.2 as-endpoint.test' "$WORK_DIR/Corefile"
+}
+
+@test "skip-coredns-entry true leaves CoreDNS alone and still adds the runner hosts entry" {
+    SKIP_COREDNS_ENTRY=true run_function 'prepare_node'
+
+    [ "$status" -eq 0 ]
+    ! grep -q 'coredns' "$CALLS" || false
+    [ ! -e "$WORK_DIR/Corefile" ]
     grep -qx '172.18.0.2 as-endpoint.test' "$HOSTS_FILE"
 }
 

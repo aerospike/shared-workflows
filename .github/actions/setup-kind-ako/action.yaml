@@ -2,8 +2,9 @@ name: Setup kind and AKO
 description: >
   Starts a kind cluster, installs the chosen Aerospike Kubernetes Operator
   version, applies an AerospikeCluster with configuredIP or networkLoadBalancer
-  alternate access and one or many pods per node, and installs ingress-nginx
-  with a tcp-services ConfigMap.
+  alternate access and one or many pods per node, installs ingress-nginx with a
+  tcp-services ConfigMap, and, unless skip-coredns-entry is true, adds the
+  CoreDNS entry that lets the server resolve the endpoint hostname.
 
 inputs:
   admin-password:
@@ -68,6 +69,13 @@ inputs:
     description: Aerospike server image used by the AerospikeCluster, as repository:tag
     required: false
     default: aerospike/aerospike-server-enterprise:8.1.2.5
+  skip-coredns-entry:
+    description: >
+      true skips the CoreDNS entry for the endpoint hostname. Set it only with a
+      server-image that includes SERVER-1839 (8.2.1 or later). Any other server
+      resolves the hostname at startup and exits without the entry.
+    required: false
+    default: "false"
 
 outputs:
   admin-password:
@@ -77,7 +85,7 @@ outputs:
     description: alternateAccess the AerospikeCluster was built with
     value: ${{ steps.setup.outputs.alternate-access }}
   endpoint-hostname:
-    description: Hostname the server advertises as its alternate access address
+    description: Hostname the client and the server both resolve
     value: ${{ steps.setup.outputs.endpoint-hostname }}
   ingress-ports:
     description: Comma-separated ingress-nginx tcp-services host ports
@@ -113,6 +121,7 @@ runs:
         KIND_NODE_IMAGE: ${{ inputs.kind-node-image }}
         MULTI_POD_PER_HOST: ${{ inputs.multi-pod-per-host }}
         SERVER_IMAGE: ${{ inputs.server-image }}
+        SKIP_COREDNS_ENTRY: ${{ inputs.skip-coredns-entry }}
       run: bash "${{ github.action_path }}/entrypoint.sh" prepare
 
     # install_only, because kind-action's post step deletes the cluster it created, which took 10 minutes
@@ -151,4 +160,5 @@ runs:
         KIND_NODE_IMAGE: ${{ inputs.kind-node-image }}
         MULTI_POD_PER_HOST: ${{ inputs.multi-pod-per-host }}
         SERVER_IMAGE: ${{ inputs.server-image }}
+        SKIP_COREDNS_ENTRY: ${{ inputs.skip-coredns-entry }}
       run: bash "${{ github.action_path }}/entrypoint.sh" setup
