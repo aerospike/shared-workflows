@@ -236,7 +236,7 @@ on:
         description: macOS runner for sign-mac job
         required: false
         type: string
-        default: macos-14
+        default: macos-15
       mac-signing-identity:
         description: "codesign identity (e.g. 'Developer ID Application: Aerospike, Inc. (TEAMID)')"
         required: false
@@ -344,7 +344,7 @@ jobs:
       setup-dotnet: ${{ steps.resolve.outputs.setup_dotnet }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -427,7 +427,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 

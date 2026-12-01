@@ -30,6 +30,14 @@ on:
         type: string
         default: "{}"
         description: JSON object of build-args passed to docker build, {"KEY":"VALUE",...}
+      container-destination:
+        type: string
+        required: false
+        default: ""
+        description: |
+          Comma-separated Artifactory property container_destination on the immutable tag.
+          Unset leaves the property off the image, and publishing sends it to Docker Hub.
+          Names: docker, quay, openshift. Any other name fails the job.
       context:
         type: string
         default: .
@@ -38,6 +46,10 @@ on:
         type: string
         default: Dockerfile
         description: Path to Dockerfile (relative to context)
+      gh-checkout-submodules:
+        type: string
+        default: "false"
+        description: Submodules to check out into the build context, passed to actions/checkout `submodules` ("false", "true", or "recursive")
       gh-context-artifacts-json:
         type: string
         default: ""
@@ -51,10 +63,16 @@ on:
         type: string
         required: false
         description: Build name for JFrog build-info (defaults to workflow name)
+      jf-build-number:
+        type: string
+        required: false
+        description: >-
+          Build number for JFrog build-info (defaults to github.run_number).
+          Only A-Z, a-z, 0-9, '_', '.' and '-' are allowed.
       jf-registry:
         type: string
         required: false
-        description: Full Docker registry URL including repository path (e.g., artifact.aerospike.io/test-docker-dev-local)
+        description: Deprecated, will be removed. Must equal {jf-registry-base}/{jf-project}{repo-scope}, or the run fails.
       jf-registry-base:
         type: string
         default: artifact.aerospike.io
@@ -63,10 +81,20 @@ on:
         type: string
         default: https://artifact.aerospike.io
         description: Base JFrog Artifactory URL
+      jfrog-token-secret:
+        type: boolean
+        default: true
+        description: >-
+          Mount the JFrog OIDC token as the jfrog_token build secret. Set false
+          when the Dockerfile doesn't read it, so no RUN step can.
       labels-json:
         type: string
         default: "{}"
         description: JSON object of image labels, {"key":"value",...}
+      no-cache:
+        type: boolean
+        default: false
+        description: Build every layer without reading the build cache (pass-through to docker/build-push-action)
       oidc-audience:
         type: string
         default: aerospike
@@ -151,9 +179,42 @@ jobs:
       invocation-key: ${{ steps.parse.outputs.invocation-key }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
+
+      - name: Check registry inputs
+        shell: bash
+        env:
+          JF_REGISTRY: ${{ inputs.jf-registry }}
+          DERIVED_REGISTRY: ${{ format('{0}/{1}{2}', inputs.jf-registry-base, inputs.jf-project, inputs.repo-scope) }}
+        run: |
+          set -euo pipefail
+          case "$JF_REGISTRY" in
+            "") ;;
+            "$DERIVED_REGISTRY")
+              echo "::warning::jf-registry is deprecated and will be removed. Delete it from the call; the registry is ${DERIVED_REGISTRY} without it."
+              ;;
+            *)
+              echo "::error::jf-registry is ${JF_REGISTRY}, but the BuildKit pull and build-info use ${DERIVED_REGISTRY}. Delete jf-registry and set jf-registry-base or repo-scope."
+              exit 1
+              ;;
+          esac
+
+      # reusable_create-release-bundle.yaml splits each jf-build-names entry on
+      # `:` and joins it back as name/number, so the number must not contain
+      # `:` or `/`. The docker tag charset is enough.
+      - name: Check jf-build-number
+        if: ${{ inputs.jf-build-number != '' }}
+        shell: bash
+        env:
+          BUILD_NUMBER: ${{ inputs.jf-build-number }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$BUILD_NUMBER" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::jf-build-number '${BUILD_NUMBER}' must only use A-Z, a-z, 0-9, '_', '.' and '-'"
+            exit 1
+          fi
 
       - name: Parse platforms into matrix
         id: parse
@@ -247,18 +308,20 @@ jobs:
     env:
       JFROG_CLI_BUILD_NAME: ${{ inputs.jf-build-name || github.workflow }}
       JFROG_CLI_LOG_LEVEL: INFO
-      REGISTRY: ${{ inputs.jf-registry || format('{0}/{1}{2}', inputs.jf-registry-base, inputs.jf-project, inputs.repo-scope) }}
+      REGISTRY: ${{ format('{0}/{1}{2}', inputs.jf-registry-base, inputs.jf-project, inputs.repo-scope) }}
     permissions:
       contents: read
       packages: write
       id-token: write
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: ${{ inputs.gh-checkout-submodules }}
 
       # Keep these three steps between checkout and Install JFrog CLI: the
       # context does not exist before checkout, and running after the token is
@@ -311,11 +374,6 @@ jobs:
                 # A charset is not implied by the traversal rules: "-rf" passes them all.
                 elif ($v.dest | test("^[A-Za-z0-9._/-]+$") | not)
                   then $at + "dest \"\($v.dest)\" must match ^[A-Za-z0-9._/-]+$"
-                # Splitting on "/" discards a trailing empty field, so this is not caught
-                # by the segment rules below. Left in, "x" and "x/" defeat the duplicate
-                # rule while naming one directory.
-                elif ($v.dest | endswith("/"))
-                  then $at + "dest \"\($v.dest)\" must not end with \"/\""
                 elif ($v.dest | split("/") | any(. == ""))
                   then $at + "dest \"\($v.dest)\" has an empty path segment"
                 elif ($v.dest | split("/") | any(. == ".."))
@@ -452,7 +510,7 @@ jobs:
 
       - name: Install JFrog CLI
         id: jf
-        uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+        uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
         env:
           JF_URL: ${{ inputs.jf-url }}
           JF_PROJECT: ${{ inputs.jf-project }}
@@ -467,7 +525,7 @@ jobs:
         run: echo "fetched_at=$(date -u +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Docker login to Artifactory
-        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ steps.jf.outputs.oidc-user }}
@@ -496,7 +554,8 @@ jobs:
           to_kv() { jq -r 'to_entries|map("\(.key)=\(.value)")|.[]'; }
 
           # Build-args persist in image history and in provenance. The JFrog
-          # token reaches the build through the jfrog_token secret-file mount.
+          # token reaches the build only through the jfrog_token secret-file
+          # mount, and only when jfrog-token-secret is true.
           build_args="$(to_kv <<<"$BUILD_ARGS_JSON")"
 
           # User labels override the generated OCI set.
@@ -531,11 +590,14 @@ jobs:
           BUILD_SECRETS_JSON: ${{ secrets.build-secrets-json }}
           JF_GO_REPO: ${{ inputs.jf-go-repo }}
           JF_REGISTRY_BASE: ${{ inputs.jf-registry-base }}
+          JFROG_TOKEN_SECRET: ${{ inputs.jfrog-token-secret }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/docker-secrets
 
-          printf '%s' "$OIDC_TOKEN" > /tmp/docker-secrets/jfrog_token
+          if [ "$JFROG_TOKEN_SECRET" = true ]; then
+            printf '%s' "$OIDC_TOKEN" > /tmp/docker-secrets/jfrog_token
+          fi
 
           jf_go_repo="${JF_GO_REPO:-}"
           if [ -n "$jf_go_repo" ]; then
@@ -561,7 +623,11 @@ jobs:
             done
           fi
 
-          chmod 600 /tmp/docker-secrets/*
+          # With jfrog-token-secret false and no other secrets the directory is
+          # empty, and the bare glob would make chmod fail.
+          if [ -n "$(ls -A /tmp/docker-secrets)" ]; then
+            chmod 600 /tmp/docker-secrets/*
+          fi
 
           secret_files=""
           for f in /tmp/docker-secrets/*; do
@@ -584,6 +650,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           provenance: ${{ inputs.provenance }}
           sbom: ${{ inputs.sbom }}
+          no-cache: ${{ inputs.no-cache }}
           build-args: ${{ env.BUILD_ARGS }}
           labels: ${{ env.LABELS }}
           secret-files: ${{ env.BUILD_SECRET_FILES }}
@@ -658,8 +725,9 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       JFROG_CLI_BUILD_NAME: ${{ inputs.jf-build-name || github.workflow }}
+      JFROG_CLI_BUILD_NUMBER: ${{ inputs.jf-build-number || github.run_number }}
       JFROG_CLI_LOG_LEVEL: INFO
-      REGISTRY: ${{ inputs.jf-registry || format('{0}/{1}{2}', inputs.jf-registry-base, inputs.jf-project, inputs.repo-scope) }}
+      REGISTRY: ${{ format('{0}/{1}{2}', inputs.jf-registry-base, inputs.jf-project, inputs.repo-scope) }}
     permissions:
       contents: read
       packages: write
@@ -674,7 +742,7 @@ jobs:
       jf-build-id: ${{ steps.buildinfo.outputs.jf-build-id }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -682,7 +750,7 @@ jobs:
 
       - name: Install JFrog CLI
         id: jf
-        uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+        uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
         env:
           JF_URL: ${{ inputs.jf-url }}
           JF_PROJECT: ${{ inputs.jf-project }}
@@ -700,7 +768,7 @@ jobs:
           echo "jf-build-id=${JFROG_CLI_BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
 
       - name: Docker login to Artifactory
-        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ steps.jf.outputs.oidc-user }}
@@ -808,6 +876,54 @@ jobs:
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
           echo "image-ref=${IMMUTABLE_TAG}@${digest}" >> "$GITHUB_OUTPUT"
 
+      # An empty value leaves the property unset. Do not add a default destination.
+      - name: Set container_destination
+        if: ${{ inputs.push && inputs.container-destination != '' }}
+        shell: bash
+        env:
+          CONTAINER_DESTINATION: ${{ inputs.container-destination }}
+          IMMUTABLE_TAG: ${{ steps.tags.outputs.immutable-tag }}
+        run: |
+          set -euo pipefail
+          values=()
+          IFS=',' read -ra destinations <<< "$CONTAINER_DESTINATION"
+          for dest in "${destinations[@]}"; do
+            dest="${dest#"${dest%%[![:space:]]*}"}"
+            dest="${dest%"${dest##*[![:space:]]}"}"
+            if [ -z "$dest" ]; then
+              continue
+            fi
+            if [[ ! "$dest" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              echo "::error::container-destination value must be a single name: ${dest}"
+              exit 1
+            fi
+            case "$dest" in
+            docker | quay | openshift) ;;
+            *)
+              echo "::error::container-destination ${dest} is not implemented. Allowed: docker, quay, openshift"
+              exit 1
+              ;;
+            esac
+            values+=("$dest")
+          done
+          if [ "${#values[@]}" -eq 0 ]; then
+            echo "container-destination is blank; leaving the property unset"
+            exit 0
+          fi
+
+          without_host="${IMMUTABLE_TAG#*/}"
+          tag="${without_host##*:}"
+          repo_image="${without_host%:*}"
+          if [ -z "$tag" ] || [ -z "$repo_image" ] || [ "$without_host" = "$IMMUTABLE_TAG" ]; then
+            echo "::error::immutable tag is not host/repo/image:tag: ${IMMUTABLE_TAG}"
+            exit 1
+          fi
+
+          props="container_destination=$(IFS=','; printf '%s' "${values[*]}")"
+          pattern="${repo_image}/${tag}/*manifest.json"
+          echo "Setting ${props} on ${pattern}"
+          jf rt set-props "$pattern" "$props"
+
       - name: Create build info for docker image
         if: ${{ inputs.push }}
         shell: bash
@@ -816,9 +932,6 @@ jobs:
           JF_REPO: ${{ inputs.jf-project }}${{ inputs.repo-scope }}
         run: |
           set -euo pipefail
-          # The build number stays at the setup-jfrog-cli default (github.run_number):
-          # consumer release-bundle references of the form <name>:<run_number> resolve
-          # against it.
           jf rt build-docker-create --image-file <(echo "$IMAGE_REF") "$JF_REPO"
 
       - name: Publish Build Info

@@ -1,9 +1,9 @@
 name: "Test: Docker build-deploy input validation"
 
-# Static tests for reusable_docker-build-deploy.yaml's input handling. Kept out
-# of test_docker-build-deploy-workflow.yaml because that workflow serialises on
-# the jfrog-test-deploy concurrency group, which would queue a two-second suite
-# behind real registry pushes.
+# Static tests for reusable_docker-build-deploy.yaml and the Quay/OpenShift
+# test-bundle plan. Kept out of test_docker-build-deploy-workflow.yaml because
+# that workflow serialises on the jfrog-test-deploy concurrency group, which
+# would queue this suite behind real registry pushes.
 
 on:
   workflow_dispatch:
@@ -13,16 +13,17 @@ on:
       - .github/workflows/reusable_docker-build-deploy.yaml
       - .github/workflows/docker-build-deploy/**
       - .github/workflows/test_docker-build-deploy-validation.yaml
+      - .github/workflows/test_docker-destination-bundles.yaml
 
 permissions:
   contents: read
 
 jobs:
-  context-artifact-validation:
+  bats:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -42,10 +43,8 @@ jobs:
           sudo install -m 0755 /tmp/yq /usr/local/bin/yq
           yq --version
 
-      # The helper libraries are off because no bats suite in this repo uses
-      # them; every existing `load` is a local helper file.
       - name: Install bats
-        uses: bats-core/bats-action@77d6fb60505b4d0d1d73e48bd035b55074bbfb43 # 4.0.0
+        uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e # 4.1.0
         with:
           bats-version: 1.12.0
           support-install: false
@@ -53,5 +52,5 @@ jobs:
           detik-install: false
           file-install: false
 
-      - name: Run build-context validation bats tests
+      - name: Run docker-build-deploy bats tests
         run: bats .github/workflows/docker-build-deploy/tests/bats/

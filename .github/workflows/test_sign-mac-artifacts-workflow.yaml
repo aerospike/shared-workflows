@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/reusable_sign-mac-artifacts.yaml
       - .github/workflows/sign-mac-artifacts/**
+      - .github/workflows/test_sign-mac-artifacts-workflow.yaml
 
 permissions:
   id-token: write
@@ -18,7 +19,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -50,7 +51,7 @@ jobs:
       installer-identity: "Developer ID Installer: Test (TESTID)"
       notarize: false
       dry-run: true
-      runs-on: macos-14
+      runs-on: macos-15
 
   verify-artifacts-preserved:
     if: github.actor != 'dependabot[bot]'
@@ -58,7 +59,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -96,7 +97,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
