@@ -40,7 +40,7 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 - A detector entry in the unified tarball content-detection block in `entrypoint.sh`'s `structure_build_artifacts()`
 - The ambiguous extension added to `get_known_extensions()` if not already covered by `TYPE_EXTENSIONS`
 
-**Types with custom path layouts** (JAR, NuGet, npm, PyPI) define an `upload_TYPE_packages()` override in `entrypoint.sh` instead of using the generic dispatch.
+**Types with custom path layouts** (JAR, NuGet, npm, PyPI, Go, Helm, crate, Windows, generic) define an `upload_TYPE_*` override in `entrypoint.sh` instead of using the generic dispatch.
 
 ## Inputs
 
@@ -51,7 +51,6 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 | `jf-build-id`                      | JFrog build ID for the overall build info                                                                                                                                                            | Yes      | -                               |
 | `jf-metadata-build-id`             | Build ID prefix used to discover child build-infos for aggregation (searches for `<prefix>*.json`). When empty, child build-info aggregation is skipped and only the parent build-info is published. | No       | `""`                            |
 | `version`                          | Version string for build info                                                                                                                                                                        | Yes      | -                               |
-| `gh-workflows-ref`                 | Git ref for shared-workflows (**must match `uses:`**)                                                                                                                                                | Yes      | -                               |
 | `build-type`                       | Freeform label applied as `build.type` target-prop (e.g., release, nightly)                                                                                                                          | No       | `""`                            |
 | `internal`                         | Mark artifacts as internal-only (`internal=true` target-prop)                                                                                                                                        | No       | `false`                         |
 | `dry-run`                          | Show what would be uploaded without uploading                                                                                                                                                        | No       | `false`                         |
@@ -65,6 +64,7 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 | `runs-on`                          | The runner to use                                                                                                                                                                                    | No       | `ubuntu-22.04`                  |
 | `gh-upload-bundle-metadata`        | When true and `structured_build_artifacts/.maven-bundle-metadata.json` exists after deploy, upload it as a workflow artifact for downstream jobs (e.g. release bundle annotate).                     | No       | `true`                          |
 | `gh-bundle-metadata-artifact-name` | GitHub artifact name for the uploaded `.maven-bundle-metadata.json`.                                                                                                                                 | No       | `bundle-metadata`               |
+| `gh-workflows-ref`                 | Deprecated and ignored. Will be removed in a future release.                                                                                                                                         | No       | -                               |
 
 ## Outputs
 
@@ -92,7 +92,7 @@ Artifacts arrive in `build-artifacts/` as a flat collection from the sign stage.
 Each type directory is uploaded to its respective repository with appropriate properties. The upload functions are driven by the type registry:
 
 - Simple types (DEB, RPM) use the generic `upload_type()` dispatch which calls `get_TYPE_props()` and `get_TYPE_extra_flags()` by convention
-- Types with custom path layouts (JAR, NuGet, npm, PyPI, Go, crate, win, generic) define `upload_TYPE_*` overrides in `entrypoint.sh`
+- Types with custom path layouts (JAR, NuGet, npm, PyPI, Go, Helm, crate, win, generic) define `upload_TYPE_*` overrides in `entrypoint.sh`
 - All uploads go through `jf_upload()` or `run jf rt upload` which adds standard flags (`--build-name`, `--build-number`, `--project`)
 
 ### 3. Build info
@@ -256,10 +256,6 @@ deploy-artifacts/
     bats/                # Bats test files
     helpers/             # Test setup, command parsers, assertions
 ```
-
-## Required: gh-workflows-ref
-
-The `gh-workflows-ref` input is **required** and must match the version in your `uses:` line. See [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md) for details.
 
 ## Permissions
 

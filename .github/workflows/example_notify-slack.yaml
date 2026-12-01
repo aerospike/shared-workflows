@@ -29,7 +29,6 @@ jobs:
             subtitle: simulating a slow-running job
     uses: ./.github/workflows/reusable_notify-slack.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       message-type: ${{ matrix.message-type }}
       title: ${{ matrix.title }}
       subtitle: ${{ matrix.subtitle }}

@@ -78,23 +78,21 @@ All workflow inputs use hyphens and namespace prefixes:
 
 Required inputs listed first, then optional (alphabetical).
 
-## gh-workflows-ref Workaround
+## Self-checkout
 
-All reusable workflows require a `gh-workflows-ref` input that **must match** the version in the caller's `uses:` line. This exists because GitHub Actions provides no `github.called_workflow_ref`, so reusable workflows cannot discover their own ref. Without this, entrypoint scripts would be checked out from the wrong version.
-
-See: `.github/workflows/docs/why-gh-workflows-ref.md`
+A reusable workflow that runs scripts checks out shared-workflows at `job.workflow_sha` from `job.workflow_repository`, the commit and repository of the workflow file that defines the job. A "Verify shared-workflows commit" step runs before the checkout and fails the job when either value is empty. Reference an action in this repository from a reusable workflow with `$/.github/actions/<name>`. actionlint 1.7.x does not recognize either syntax, so `.github/actionlint.yaml` ignores those errors in `reusable_*.yaml`. `gh-workflows-ref` is deprecated and ignored.
 
 ## Artifact Pipeline Detail
 
-The `reusable_artifacts-cicd.yaml` orchestrator runs 5 jobs.
+The `reusable_artifacts-cicd.yaml` orchestrator runs 7 jobs. `sign-mac` and `sign-windows` run only when their inputs enable them.
 
-### Jobs: resolve -> build -> collect-matrix-artifacts -> sign -> deploy-signed
+### Jobs: resolve -> build -> collect-matrix-artifacts -> sign-mac -> sign-windows -> sign -> deploy-signed
 
 ### Build stage (`reusable_execute-build.yaml`)
 
 - Each matrix variant uploads its own GH artifact: `build-artifacts-{distro}-{arch}`
 - Upload path: `{working-directory}/{gh-artifact-directory}`; contents are flattened (upload-artifact strips the path prefix)
-- Build scripts run as temp subprocess files. `build-env` vars are parsed (semicolon-delimited `KEY=VALUE`) and exported; `MATRIX_JSON` is carried via a dedicated `matrix-json-data` input and also exported. Vars set inside the build script with plain `VAR=val` are local. **Must `export` them** for child processes (make, docker) to see them.
+- Build scripts run as temp subprocess files. `build-env` vars are parsed (semicolon-delimited `KEY=VALUE`) and exported; `MATRIX_JSON` is passed through a dedicated `matrix-json-data` input and also exported. Vars set inside the build script with plain `VAR=val` are local. **Must `export` them** for child processes (make, docker) to see them.
 
 ### Collect stage (`collect-matrix-artifacts` job)
 
@@ -184,4 +182,4 @@ uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@
 uses: ./.github/workflows/reusable_execute-build.yaml
 ```
 
-- **External** (consumer repos): Use tagged versions with matching `gh-workflows-ref`
+- **External** (consumer repos): Pin to a commit SHA with a semver comment, as in [Versioning](#versioning).

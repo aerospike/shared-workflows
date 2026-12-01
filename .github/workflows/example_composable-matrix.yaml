@@ -99,7 +99,6 @@ jobs:
             fpm-extra: --iteration 1ubuntu22.04
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-${{ matrix.distro }}-${{ matrix.arch }}
@@ -140,7 +139,6 @@ jobs:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-npm-x86_64
@@ -160,7 +158,6 @@ jobs:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-java-x86_64
@@ -183,7 +180,6 @@ jobs:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-python-x86_64
@@ -205,7 +201,6 @@ jobs:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-go-x86_64
@@ -229,7 +224,6 @@ jobs:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-darwin-arm64
@@ -253,7 +247,6 @@ jobs:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-helm-x86_64
@@ -328,7 +321,6 @@ jobs:
     needs: test
     uses: ./.github/workflows/reusable_sign-mac-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       signing-identity: "Developer ID Application: Aerospike, Inc. (22224RFU67)"
       installer-identity: "Developer ID Installer: Aerospike, Inc. (22224RFU67)"
       artifact-glob: "*.pkg"
@@ -345,10 +337,6 @@ jobs:
     needs: sign-mac
     if: always() && !cancelled() && needs.sign-mac.result != 'failure'
     uses: ./.github/workflows/reusable_sign-artifacts.yaml
-    with:
-      gh-workflows-ref: ${{ github.sha }}
-      # gh-unsigned-artifacts defaults to build-artifacts (matches collect job output)
-      # gh-artifact-name defaults to signed-artifacts (matches deploy job input)
     secrets:
       gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
       gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
@@ -363,7 +351,6 @@ jobs:
     if: always() && !cancelled() && needs.sign.result == 'success'
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       version: ${{ needs.extract-version.outputs.version }}
@@ -418,7 +405,6 @@ jobs:
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     if: always() && !cancelled() && needs.deploy.result == 'success' && github.event_name == 'workflow_dispatch'
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: test-build:${{ github.run_id }}-${{ github.run_attempt }}
       jf-bundle-name: test-release

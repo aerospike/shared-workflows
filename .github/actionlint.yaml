@@ -4,3 +4,7 @@ paths:
   .github/workflows/reusable_promote-release-bundle.yaml:
     ignore:
       - unexpected key "queue" for "concurrency" section
+  .github/workflows/reusable_*.yaml:
+    ignore:
+      - property "workflow_(sha|repository)" is not defined in object type
+      - specifying action "\$/

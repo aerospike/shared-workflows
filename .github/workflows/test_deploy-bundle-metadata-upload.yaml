@@ -45,7 +45,6 @@ jobs:
     needs: upload-fixtures
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       gh-checkout-path: .
       gh-artifact-name: maven-bundle-fixtures
       gh-upload-bundle-metadata: true

@@ -37,7 +37,6 @@ jobs:
     needs: extract-version
     uses: ./.github/workflows/reusable_artifacts-cicd.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-win-build
       version: ${{ needs.extract-version.outputs.version }}
