@@ -56,14 +56,14 @@ The orchestrated path is lower-maintenance for new consumers; use the composable
 
 Two consumer paths, as with the artifact pipelines:
 
-- **Reusable workflow** (`reusable_notify-slack.yaml`): lowest wiring for callers; no Slack secret passed from consumer repos.
+- **Reusable workflow** (`reusable_notify-slack.yaml`): lowest wiring for callers; callers pass the bot token as the `slack-bot-token` secret.
 - **Composable actions** (`notify-slack` → `send-slack`): use when you need custom steps between build and send, or a non-standard job layout.
 
 Architecture: `notify-slack` → `prep_blockkit.py` + `templates/container.json` → `send-slack` → Slack API.
 
 Message types: `info`, `fail`, `success`, `blocked`, `warning`. Per-type icon/collapsible styling is configured in `MESSAGE_TYPE_CONFIG` inside `prep_blockkit.py`; callers supply detail via the `child-blocks` JSON input.
 
-Authentication: `SLACK_BOT_TOKEN` is a **shared-workflows repo secret**, injected via job `env:`, not an action input. Consumers still pass `slack-channel-id` (typically from their own repo `vars`/`secrets`). Dry-run does not require a token.
+Authentication: the reusable workflow takes the bot token as the `slack-bot-token` secret and sets `SLACK_BOT_TOKEN` in the job `env:`. Callers of the `notify-slack` action set `SLACK_BOT_TOKEN` in `env:` themselves. Consumers also pass `slack-channel-id` (typically from their own repo `vars`/`secrets`). Dry-run does not require a token.
 
 Docs: `.github/actions/notify-slack/README.md`, `.github/actions/send-slack/README.md`, `.github/workflows/docs/notify-slack.md`. Examples: `example_notify-slack.yaml`, tests: `test_notify-slack.yaml`, live integration: `test_notify-slack-integration.yaml` (optional).
 

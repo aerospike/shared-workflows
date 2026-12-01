@@ -1,8 +1,8 @@
 name: "Test: Notify Slack integration"
 
 # Optional live Slack post. Requires repo secrets:
-#   SLACK_BOT_TOKEN        — bot token with chat:write
-#   SLACK_TEST_CHANNEL_ID  — target test channel (C…)
+#   SLACK_BOT_TOKEN        bot token with chat:write
+#   SLACK_TEST_CHANNEL_ID  target test channel (C…)
 
 on:
   workflow_dispatch:
@@ -91,6 +91,8 @@ jobs:
             }
           }
         ]
+    secrets:
+      slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
 
   notify-dry-run:
     needs: guard

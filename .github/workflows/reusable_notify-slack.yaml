@@ -58,6 +58,11 @@ on:
         description: Base64-encoded Block Kit chat.postMessage payload
         value: ${{ jobs.notify-slack.outputs.payload-json-b64 }}
 
+    secrets:
+      slack-bot-token:
+        description: Slack bot token with chat:write. Required for a live post.
+        required: false
+
 permissions:
   contents: read
 
@@ -65,7 +70,7 @@ jobs:
   notify-slack:
     runs-on: ${{ inputs.runs-on }}
     env:
-      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SLACK_BOT_TOKEN: ${{ secrets.slack-bot-token }}
     outputs:
       payload-json-b64: ${{ steps.prep.outputs.payload_json_b64 }}
     steps:
