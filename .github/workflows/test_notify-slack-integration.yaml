@@ -24,10 +24,10 @@ on:
         type: boolean
         default: false
       slack-channel-id:
-        description: Slack channel ID for a live post (CR78SQ7L4 is #test)
+        description: Slack channel name or ID for a live post
         required: false
         type: string
-        default: CR78SQ7L4
+        default: "#test"
 
 permissions:
   contents: read
