@@ -108,7 +108,7 @@ See also:
 
 - [Consumer docs](../../workflows/docs/notify-slack.md)
 - [`example_notify-slack.yaml`](../../workflows/example_notify-slack.yaml): dry-run matrix for all five message types
-- [`test_notify-slack-integration.yaml`](../../workflows/test_notify-slack-integration.yaml): optional live post to `SLACK_TEST_CHANNEL_ID`
+- [`test_notify-slack-integration.yaml`](../../workflows/test_notify-slack-integration.yaml): optional live post to `#test` or another channel given at dispatch
 
 ## Tests
 

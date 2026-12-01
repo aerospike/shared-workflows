@@ -58,7 +58,6 @@ When you need custom steps between build and send, call the [`notify-slack`](../
 | ------------------------ | -------------------------- | ------------------------------------------ |
 | `slack-bot-token` secret | Caller repo or org secret  | Bot token with `chat:write` for live posts |
 | `slack-channel-id` input | Consumer repo vars/secrets | Target channel per project                 |
-| `SLACK_TEST_CHANNEL_ID`  | shared-workflows secret    | Optional integration test channel          |
 
 Dry-run mode does not require a token.
 
@@ -78,8 +77,8 @@ Hard failures:
 
 ## Examples and tests
 
-| Workflow                             | Purpose                                   |
-| ------------------------------------ | ----------------------------------------- |
-| `example_notify-slack.yaml`          | Dry-run matrix for all five message types |
-| `test_notify-slack.yaml`             | Unit + bats tests on PR                   |
-| `test_notify-slack-integration.yaml` | Optional live post (`live-post` input)    |
+| Workflow                             | Purpose                                                        |
+| ------------------------------------ | -------------------------------------------------------------- |
+| `example_notify-slack.yaml`          | Dry-run matrix for all five message types                      |
+| `test_notify-slack.yaml`             | Unit + bats tests on PR                                        |
+| `test_notify-slack-integration.yaml` | Optional live post (`live-post` and `slack-channel-id` inputs) |
