@@ -201,7 +201,6 @@ At Aerospike, release bundles are the only way artifacts are promoted between en
 ## Full examples
 
 - [example_composable-matrix.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_composable-matrix.yaml): multi-ecosystem matrix builds (DEB/RPM, npm, Java, Python, Go, Helm) with custom test step, release bundle lifecycle, and promotion
-- [example_win-signing.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_win-signing.yaml): Windows Authenticode signing wired into a composable pipeline
 - [example_expanded-integration.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_expanded-integration.yaml): exhaustive composable showcase with custom packaging and downstream artifact consumption
 
 ---
@@ -211,7 +210,7 @@ At Aerospike, release bundles are the only way artifacts are promoted between en
 - **Deploy fails on "Upload Maven bundle metadata"** → check the step log: either no `.maven-bundle-metadata.json` was produced, or structuring failed earlier in the job.
 - **Create-release-bundle fails on "Download Maven bundle metadata artifact"** → confirm deploy actually uploaded it (its `bundle-metadata-available` output is `true`) and that `gh-bundle-metadata-artifact-name` matches deploy's `bundle-metadata-artifact-name` output.
 - **Deploy fails (auth)** → confirm GitHub→JFrog **OIDC** trust/policy is configured and that the workflow's identity has deploy permission to the target project/repo. Common mistakes: wrong audience or incorrect token permissions.
-- **Docker push fails** → ensure `tag` includes the full registry path (e.g., `artifact.aerospike.io/project-docker-dev-local/image:tag`). Verify JFrog registry permissions and OIDC authentication.
+- **Docker push fails** → check that `jf-project` and `repo-scope` name an existing Docker repository (the registry is `{jf-registry-base}/{jf-project}{repo-scope}`), then verify JFrog permissions and OIDC authentication.
 - **Bundle issues** → see the troubleshooting section in [Release Bundles](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/release-bundles.md#troubleshooting).
 
 ---

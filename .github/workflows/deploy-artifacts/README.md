@@ -40,7 +40,7 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 - A detector entry in the unified tarball content-detection block in `entrypoint.sh`'s `structure_build_artifacts()`
 - The ambiguous extension added to `get_known_extensions()` if not already covered by `TYPE_EXTENSIONS`
 
-**Types with custom path layouts** (JAR, NuGet, npm, PyPI) define an `upload_TYPE_packages()` override in `entrypoint.sh` instead of using the generic dispatch.
+**Types with custom path layouts** (JAR, NuGet, npm, PyPI, Go, Helm, crate, Windows, generic) define an `upload_TYPE_*` override in `entrypoint.sh` instead of using the generic dispatch.
 
 ## Inputs
 
@@ -92,7 +92,7 @@ Artifacts arrive in `build-artifacts/` as a flat collection from the sign stage.
 Each type directory is uploaded to its respective repository with appropriate properties. The upload functions are driven by the type registry:
 
 - Simple types (DEB, RPM) use the generic `upload_type()` dispatch which calls `get_TYPE_props()` and `get_TYPE_extra_flags()` by convention
-- Types with custom path layouts (JAR, NuGet, npm, PyPI, Go, crate, win, generic) define `upload_TYPE_*` overrides in `entrypoint.sh`
+- Types with custom path layouts (JAR, NuGet, npm, PyPI, Go, Helm, crate, win, generic) define `upload_TYPE_*` overrides in `entrypoint.sh`
 - All uploads go through `jf_upload()` or `run jf rt upload` which adds standard flags (`--build-name`, `--build-number`, `--project`)
 
 ### 3. Build info

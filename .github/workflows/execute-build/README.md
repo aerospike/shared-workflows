@@ -46,12 +46,21 @@ This workflow executes a custom build script and uploads the resulting artifacts
 | `setup-helm`                 | Install the Helm CLI before the build script runs                                                                                          | No       | `false`                         |
 | `helm-version`               | Helm version (when `setup-helm`)                                                                                                           | No       | `latest`                        |
 | `dry-run`                    | Whether to run in dry-run mode                                                                                                             | No       | `false`                         |
+| `job-name`                   | Display name for the build job in the Actions UI                                                                                           | No       | job id                          |
 
 \*Either `build-script` or `build-script-path` is required, but not both.
 
+## Outputs
+
+| Output             | Description                              |
+| ------------------ | ---------------------------------------- |
+| `gh-artifact-name` | Name of the uploaded GitHub artifact     |
+| `jf-build-id`      | Build ID used for the JFrog build-info   |
+| `jf-build-name`    | Build name used for the JFrog build-info |
+
 ## Example Usage
 
-**Note**: The examples below show the pattern for external consumers using tagged versions. Internal workflows in this repository use relative paths (e.g., `uses: ./.github/workflows/reusable_execute-build.yaml`) for development and testing.
+**Note**: The examples pin an external caller to a commit SHA with a semver comment. Workflows in this repository use a relative path (`uses: ./.github/workflows/reusable_execute-build.yaml`).
 
 ### Using inline build commands
 

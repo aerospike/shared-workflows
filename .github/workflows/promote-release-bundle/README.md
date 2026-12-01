@@ -32,7 +32,6 @@ and their defaults are in `reusable_promote-release-bundle.yaml`.
 - A stage counts only when completed promotions to it hold every artifact of the version.
 - Promoting to a stage that already holds the whole version does nothing.
 - If the promotion records cannot be read, the promotion is refused.
-- The job fails unless the shared-workflows checkout is the commit the workflow runs from.
 - Promotions of one bundle to one stage run one at a time.
 - `gh-environment` puts the job in a GitHub environment, so its required reviewers approve the
   promotion. Give the environment required reviewers: GitHub creates a missing environment without

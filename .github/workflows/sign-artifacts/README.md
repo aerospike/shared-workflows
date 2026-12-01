@@ -2,7 +2,7 @@
 
 > **Note:** This workflow is used internally by [`reusable_artifacts-cicd.yaml`](../artifacts-cicd/README.md). Most consumers should use the orchestrator rather than calling this directly.
 
-This is a reusable GitHub Actions workflow that signs binary artifacts using GPG. It supports `.deb`, `.rpm`, `.nupkg` (NuGet via SSL.com), Helm charts, and other file types passed via a glob pattern. It produces:
+This reusable workflow signs every file in the `gh-unsigned-artifacts` artifact: GPG for `.deb`, `.rpm`, Helm charts and other files, SSL.com eSigner for `.nupkg`. It produces:
 
 - GPG detached signature (`.asc`) for generic files that pass through the GPG stage (e.g. `.jar`, Gradle `.module` metadata, `.zip`, plain tarballs)
 - Native signing for `.deb` and `.rpm` using `gpg` and `rpm --addsign`
@@ -51,7 +51,7 @@ Notes:
 
 ## Example Usage
 
-**Note**: The example below shows the pattern for external consumers using tagged versions. Internal workflows in this repository use relative paths (e.g., `uses: ./.github/workflows/reusable_sign-artifacts.yaml`) for development and testing.
+**Note**: The example pins an external caller to a commit SHA with a semver comment. Workflows in this repository use a relative path (`uses: ./.github/workflows/reusable_sign-artifacts.yaml`).
 
 From another workflow:
 

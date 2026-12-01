@@ -71,6 +71,8 @@ jobs:
   ci:
     uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
+      oidc-provider-name: gh-aerospike
+      oidc-audience: aerospike
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3

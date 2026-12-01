@@ -68,11 +68,24 @@ The `delete-release-bundle` composite action deletes a bundle version if it exis
 
 ```yaml
 delete-existing-bundle:
-  uses: aerospike/shared-workflows/.github/actions/delete-release-bundle@<sha> # vX.Y.Z
-  with:
-    bundle-name: my-release
-    version: 1.2.3
-    jf-project: my-project
+  runs-on: ubuntu-22.04
+  permissions:
+    contents: read
+    id-token: write
+  steps:
+    - name: Setup JFrog CLI
+      uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
+      env:
+        JF_URL: https://artifact.aerospike.io
+        JF_PROJECT: my-project
+      with:
+        oidc-provider-name: gh-aerospike
+        oidc-audience: aerospike
+    - uses: aerospike/shared-workflows/.github/actions/delete-release-bundle@<sha> # vX.Y.Z
+      with:
+        bundle-name: my-release
+        version: 1.2.3
+        jf-project: my-project
 ```
 
 For a complete working example including bundle deletion and promotion, see [example_composable-matrix.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_composable-matrix.yaml).

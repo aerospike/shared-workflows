@@ -89,7 +89,7 @@ steps:
 ```yaml
 notify-failure:
   if: failure()
-  uses: aerospike/shared-workflows/.github/workflows/reusable_notify-slack.yaml@<sha>
+  uses: aerospike/shared-workflows/.github/workflows/reusable_notify-slack.yaml@<sha> # vX.Y.Z
   with:
     message-type: fail
     title: CI failed

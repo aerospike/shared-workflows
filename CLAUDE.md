@@ -84,15 +84,15 @@ A reusable workflow that runs scripts checks out shared-workflows at `job.workfl
 
 ## Artifact Pipeline Detail
 
-The `reusable_artifacts-cicd.yaml` orchestrator runs 5 jobs.
+The `reusable_artifacts-cicd.yaml` orchestrator runs 7 jobs. `sign-mac` and `sign-windows` run only when their inputs enable them.
 
-### Jobs: resolve -> build -> collect-matrix-artifacts -> sign -> deploy-signed
+### Jobs: resolve -> build -> collect-matrix-artifacts -> sign-mac -> sign-windows -> sign -> deploy-signed
 
 ### Build stage (`reusable_execute-build.yaml`)
 
 - Each matrix variant uploads its own GH artifact: `build-artifacts-{distro}-{arch}`
 - Upload path: `{working-directory}/{gh-artifact-directory}`; contents are flattened (upload-artifact strips the path prefix)
-- Build scripts run as temp subprocess files. `build-env` vars are parsed (semicolon-delimited `KEY=VALUE`) and exported; `MATRIX_JSON` is carried via a dedicated `matrix-json-data` input and also exported. Vars set inside the build script with plain `VAR=val` are local. **Must `export` them** for child processes (make, docker) to see them.
+- Build scripts run as temp subprocess files. `build-env` vars are parsed (semicolon-delimited `KEY=VALUE`) and exported; `MATRIX_JSON` is passed through a dedicated `matrix-json-data` input and also exported. Vars set inside the build script with plain `VAR=val` are local. **Must `export` them** for child processes (make, docker) to see them.
 
 ### Collect stage (`collect-matrix-artifacts` job)
 

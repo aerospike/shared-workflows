@@ -98,14 +98,15 @@ Chart linting and unit testing are the user's responsibility. Suggestion is to r
 
 ## Testing
 
-A single integration test workflow (`test_artifacts-cicd.yaml`) calls the orchestrator with a 4-entry matrix:
+A single integration test workflow (`test_artifacts-cicd.yaml`) calls the orchestrator with a 5-entry matrix:
 
-| Matrix entry | Runner        | Artifact type  |
-| ------------ | ------------- | -------------- |
-| el9 x86_64   | ubuntu-latest | RPM            |
-| jammy x86_64 | ubuntu-latest | DEB            |
-| dotnet any   | ubuntu-latest | NuGet (.nupkg) |
-| darwin arm64 | macos-15      | .pkg           |
+| Matrix entry | Runner        | Artifact type     |
+| ------------ | ------------- | ----------------- |
+| el9 x86_64   | ubuntu-latest | RPM               |
+| jammy x86_64 | ubuntu-latest | DEB               |
+| dotnet any   | ubuntu-latest | NuGet (.nupkg)    |
+| darwin arm64 | macos-15      | .pkg              |
+| win10 x64    | ubuntu-latest | .exe, .msi, .msix |
 
 A verify job downloads `signed-artifacts` and runs `test_artifacts_cicd.bats` to validate presence, signatures, sizing, and naming.
 
