@@ -134,7 +134,6 @@ jobs:
       gh-artifact-name: build-artifacts-${{ matrix.distro }}-${{ matrix.arch }}
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   build-npm:
     needs: extract-version
@@ -154,7 +153,6 @@ jobs:
       gh-artifact-name: build-artifacts-npm-x86_64
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   build-java:
     needs: extract-version
@@ -177,7 +175,6 @@ jobs:
       oidc-audience: aerospike/testing
       setup-java: true
       java-version: "17"
-    secrets: inherit
 
   build-python:
     needs: extract-version
@@ -199,7 +196,6 @@ jobs:
       oidc-audience: aerospike/testing
       setup-python: true
       python-version: "3.12"
-    secrets: inherit
 
   build-go:
     needs: extract-version
@@ -223,7 +219,6 @@ jobs:
       gh-artifact-name: build-artifacts-go-x86_64
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   build-mac:
     needs: extract-version
@@ -247,7 +242,6 @@ jobs:
       gh-artifact-name: build-artifacts-darwin-arm64
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   build-helm:
     needs: extract-version
@@ -268,7 +262,6 @@ jobs:
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
       setup-helm: true
-    secrets: inherit
 
   # Merge all per-matrix artifacts into a single github artifact for downstream jobs.
   collect:
@@ -371,7 +364,6 @@ jobs:
       jf-metadata-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   # WARNING: do not copy this job into a real pipeline.
   #
