@@ -2,11 +2,7 @@
 
 > **Note:** This workflow is used internally by [`reusable_artifacts-cicd.yaml`](../artifacts-cicd/README.md). Most consumers should use the orchestrator rather than calling this directly.
 
-Set up and build using an arbitrary build script and upload the results to be used later by other actions.
-
-## Overview
-
-This workflow executes a custom build script and uploads the resulting artifacts for use by other workflows. It provides a flexible way to run any build process while ensuring artifacts are properly captured and made available.
+This workflow executes a custom build script and uploads the resulting artifacts for use by other workflows.
 
 ## Inputs
 
@@ -151,12 +147,6 @@ Your build script should:
 - Create artifacts in the specified `gh-artifact-directory`
 - Exit with code 0 on success, non-zero on failure
 - Handle its own dependency installation
-
-## Prerequisites
-
-- Build script must exist in the repository (if using `build-script-path`)
-- Build script should create artifacts in the specified directory
-- No additional system dependencies (build script handles its own requirements)
 
 ## Docker images
 

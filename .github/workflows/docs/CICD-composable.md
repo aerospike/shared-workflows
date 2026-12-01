@@ -123,11 +123,12 @@ sign:
 
 The `if: always() && !cancelled() && !failure()` on the GPG sign job ensures it runs even when `sign-mac` is skipped (a skipped needed job would otherwise silently skip the downstream job too).
 
-**Windows signing (optional).** If your build produces Windows executables (.exe, .msi, .msix), insert `reusable_sign-win-artifacts.yaml` between collect and GPG sign. It downloads `build-artifacts`, Authenticode-signs the matched files via SSL.com CodeSignTool, and re-uploads with `overwrite: true`. The GPG sign step then picks up the already-signed executables. Place it after `sign-mac` so the GPG `sign` job needs both:
+**Windows signing (optional).** If your build produces Windows executables (.exe, .msi, .msix), insert `reusable_sign-win-artifacts.yaml` between collect and GPG sign. It downloads `build-artifacts`, Authenticode-signs the matched files via SSL.com CodeSignTool, and re-uploads with `overwrite: true`. The GPG sign step then picks up the already-signed executables. Run it after `sign-mac`: both jobs re-upload the whole `build-artifacts` tree, so when they run in parallel the last upload discards the other job's signed files.
 
 ```yaml
 sign-windows:
-  needs: collect
+  needs: [collect, sign-mac]
+  if: always() && !cancelled() && !failure()
   uses: aerospike/shared-workflows/.github/workflows/reusable_sign-win-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
@@ -153,9 +154,9 @@ See [example_win-signing.yaml](https://github.com/aerospike/shared-workflows/blo
 
 **Language and tool setup.** Pass `setup-java: true` to `reusable_execute-build.yaml` along with optional `java-version` (default `"21"`), `java-distribution` (default `temurin`), and `java-cache` (default `maven`). The same workflow also exposes `setup-dotnet` (with `dotnet-version`, default `8.0`), `setup-python` (with `python-version`, default `3.12`), and `setup-helm` (with `helm-version`, default `latest`) to install the matching toolchain before your build script runs. For JAR artifacts, pass `jar-group-id` to `reusable_deploy-artifacts.yaml` as a Maven group ID fallback when JAR metadata doesn't include one.
 
-**Build environment.** `reusable_execute-build.yaml` accepts a `build-env` input: semicolon-delimited `KEY=VALUE` pairs exported into the build script's environment (use `\;` for a literal semicolon and `\\` for a literal backslash; parsed by `execute-build/parse-build-env.sh`). When both a top-level `build-env` and a matrix-level `build-env` are present, they are **merged** by concatenation (`{top-level};{matrix-level}`) with the matrix entry appended last, so matrix keys win on duplicates. It is not a replace. See [INFRA-482](https://aerospike.atlassian.net/browse/INFRA-482).
+**Build environment.** `reusable_execute-build.yaml` accepts a `build-env` input: semicolon-delimited `KEY=VALUE` pairs exported into the build script's environment (use `\;` for a literal semicolon and `\\` for a literal backslash; parsed by `execute-build/parse-build-env.sh`). When both a top-level `build-env` and a matrix-level `build-env` are present, they are **merged** by concatenation (`{top-level};{matrix-level}`) with the matrix entry appended last, so matrix keys win on duplicates.
 
-**Matrix data (`MATRIX_JSON`).** `reusable_execute-build.yaml` also accepts a separate `matrix-json-data` input, exported to the build subprocess as the `MATRIX_JSON` environment variable (the jq-parseable JSON of the current matrix entry). This lets a build script branch on matrix properties (distro, arch, custom flags). `MATRIX_JSON` is a distinct input from `build-env` precisely so embedded semicolons in the JSON do not corrupt the `build-env` split (INFRA-482).
+**Matrix data (`MATRIX_JSON`).** `reusable_execute-build.yaml` also accepts a separate `matrix-json-data` input, exported to the build subprocess as the `MATRIX_JSON` environment variable (the jq-parseable JSON of the current matrix entry). This lets a build script branch on matrix properties (distro, arch, custom flags). `matrix-json-data` is separate from `build-env` so semicolons in the JSON do not split `build-env`.
 
 ### Build-info architecture
 
@@ -209,7 +210,7 @@ At Aerospike, release bundles are the only way artifacts are promoted between en
 
 - **Deploy fails on "Upload Maven bundle metadata"** → check the step log: either no `.maven-bundle-metadata.json` was produced, or structuring failed earlier in the job.
 - **Create-release-bundle fails on "Download Maven bundle metadata artifact"** → confirm deploy actually uploaded it (its `bundle-metadata-available` output is `true`) and that `gh-bundle-metadata-artifact-name` matches deploy's `bundle-metadata-artifact-name` output.
-- **Deploy fails (auth)** → confirm GitHub→JFrog **OIDC** trust/policy is configured and that the workflow's identity has deploy permission to the target project/repo. Common mistakes: wrong audience or incorrect token permissions.
+- **Deploy fails (auth)** → confirm GitHub→JFrog **OIDC** trust/policy is configured and that the workflow's identity has deploy permission to the target project/repo. Common causes: wrong audience or missing `id-token: write`.
 - **Docker push fails** → check that `jf-project` and `repo-scope` name an existing Docker repository (the registry is `{jf-registry-base}/{jf-project}{repo-scope}`), then verify JFrog permissions and OIDC authentication.
 - **Bundle issues** → see the troubleshooting section in [Release Bundles](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/release-bundles.md#troubleshooting).
 

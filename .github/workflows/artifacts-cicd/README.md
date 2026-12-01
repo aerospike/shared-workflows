@@ -6,9 +6,9 @@ provides a small, opinionated input surface.
 
 ## Design Philosophy
 
-This orchestrator is the simpler of two supported approaches: it handles the full build, sign, deploy lifecycle behind a small input surface so consumers only provide a build script and configuration. It is opinionated and trades flexibility for ergonomics.
+This orchestrator is the simpler of two supported approaches: it handles the full build, sign, deploy lifecycle behind a small input surface so consumers only provide a build script and configuration.
 
-The other approach is the composable pipeline See [CICD-composable.md](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/CICD-composable.md) for that workflow. (Hint if you want to integrate tests or custom steps between stages, the composable pipeline is the right choice rather than this one.)
+The other approach is the composable pipeline. Use it to run tests or custom steps between stages. See [CICD-composable.md](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/CICD-composable.md).
 
 ## Workflow permissions
 
@@ -82,9 +82,9 @@ helm install my-release aerospike-helm/<chart-name>
 
 Packaging is the consumer's build-script responsibility, mirroring the npm/pypi/go convention. Run `helm package charts/<name> -d <output-dir>` and the deploy stage auto-detects the resulting `.tgz`.
 
-Signing happens automatically in the sign stage. `sign-artifacts` recognises chart `.tgz` files and produces a helm-native `.prov` (GPG-clearsigned Chart.yaml plus a sha256 of the tarball) using the same GPG key it uses for deb/rpm/`.asc`. Build-scripts should run plain `helm package` (no `--sign`) and let the workflow handle provenance. The `.prov` rides alongside the chart through deploy and lands as a companion in the helm repo. Consumers verify with `helm install --verify` or `helm verify chart.tgz`.
+Signing happens automatically in the sign stage. `sign-artifacts` recognises chart `.tgz` files and produces a helm-native `.prov` (GPG-clearsigned Chart.yaml plus a sha256 of the tarball) using the same GPG key it uses for deb/rpm/`.asc`. Build-scripts should run plain `helm package` (no `--sign`) and let the workflow handle provenance. The `.prov` is deployed with the chart as a companion file. Consumers verify with `helm install --verify` or `helm verify chart.tgz`.
 
-Chart linting and unit testing are the user's responsibility. Suggestion is to run [chart-testing (`ct`)](https://github.com/helm/chart-testing) via the [helm/chart-testing-action](https://github.com/helm/chart-testing-action) as a separate `pull_request`-triggered workflow.
+This workflow does not lint or unit-test charts. Run [chart-testing (`ct`)](https://github.com/helm/chart-testing) with [helm/chart-testing-action](https://github.com/helm/chart-testing-action) in a separate `pull_request` workflow.
 
 ## Notes
 

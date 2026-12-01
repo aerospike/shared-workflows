@@ -107,16 +107,10 @@ Apple signing modifies files in place, which would invalidate GPG detached signa
 
 ### 1. Export certificates from Keychain Access
 
-On a Mac with your Apple Developer certificates:
+On a Mac with the Developer ID certificates installed, open Keychain Access, select My Certificates, and export each identity on its own with File > Export Items as a Personal Information Exchange (`.p12`) file:
 
-```bash
-# Application certificate (for codesign)
-security find-certificate -c "Developer ID Application" -p > app.pem
-security export -k login.keychain -t identities -f pkcs12 -o app.p12
-
-# Installer certificate (for productsign)
-security export -k login.keychain -t identities -f pkcs12 -o installer.p12
-```
+- Developer ID Application (for codesign) to `app.p12`
+- Developer ID Installer (for productsign) to `installer.p12`
 
 ### 2. Base64-encode for GitHub secrets
 

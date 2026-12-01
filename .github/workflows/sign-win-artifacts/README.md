@@ -2,7 +2,7 @@
 
 This reusable workflow signs **Windows Authenticode** artifacts (`.exe`, `.msi`, `.msix`) using **SSL.com eSigner CodeSignTool**, mirroring the layout of [`reusable_sign-mac-artifacts.yaml`](../reusable_sign-mac-artifacts.yaml): download artifact tree, sign selected files, re-upload with `overwrite: true`.
 
-Apple certificates and identities from Mac signing **do not apply** here. Windows signing uses **OV**-scoped workflow secrets (`es_ov_username`, `es_ov_password`, `es_ov_credential_id`, `es_ov_totp_secret`), typically mapped from repository secrets **`ES_OV_USERNAME`**, **`ES_OV_PASSWORD`**, **`ES_OV_CREDENTIAL_ID`**, and **`ES_OV_TOTP_SECRET`**. NuGet signing in [`reusable_sign-artifacts.yaml`](../reusable_sign-artifacts.yaml) still uses the separate `es-username` / `es-password` / `credential_id` / `es-totp_secret` inputs (often backed by different repo secret names); you can map both sets from the same SSL.com account if you choose.
+Apple certificates and identities from Mac signing **do not apply** here. Windows signing uses **OV**-scoped workflow secrets (`es_ov_username`, `es_ov_password`, `es_ov_credential_id`, `es_ov_totp_secret`), typically mapped from repository secrets **`ES_OV_USERNAME`**, **`ES_OV_PASSWORD`**, **`ES_OV_CREDENTIAL_ID`**, and **`ES_OV_TOTP_SECRET`**. NuGet signing in [`reusable_sign-artifacts.yaml`](../reusable_sign-artifacts.yaml) still uses the separate `es-username` / `es-password` / `credential_id` / `es-totp_secret` inputs.
 
 The default runner is **`windows-2025`** (Git Bash) so **CodeSignTool.bat** from the official Windows bundle is used. If CodeSignTool rejects a specific MSIX payload, SSL.com also documents **eSigner CKA + Microsoft SignTool** as an alternative.
 
