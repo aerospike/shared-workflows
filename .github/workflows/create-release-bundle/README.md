@@ -17,8 +17,8 @@
 | `gh-checkout-path`                 | Directory to check out shared-workflows into                                                                                                                          | No       | `shared-workflows`              |
 | `jf-bundle-revision`               | Appended to `version` to form the bundle version. See [Bundle revisions](#bundle-revisions)                                                                           | No       | _(empty)_                       |
 | `jf-url`                           | JFrog URL                                                                                                                                                             | No       | `https://artifact.aerospike.io` |
-| `oidc-audience`                    | OIDC audience                                                                                                                                                         | No       | `aerospike`                     |
-| `oidc-provider-name`               | OIDC provider name                                                                                                                                                    | No       | `gh-aerospike`                  |
+| `oidc-audience`                    | OIDC audience                                                                                                                                                         | No       | Repository owner                |
+| `oidc-provider-name`               | OIDC provider name                                                                                                                                                    | No       | `gh-<owner>`                    |
 | `runs-on`                          | Runner label for the job                                                                                                                                              | No       | `ubuntu-22.04`                  |
 
 ## Outputs

@@ -56,8 +56,6 @@ jobs:
       jf-metadata-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-metadata
       version: v1.0.0-bundle-meta-test
       jf-url: https://artifact.aerospike.io
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
       dry-run: true
 
   verify:

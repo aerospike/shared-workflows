@@ -25,12 +25,14 @@ on:
         type: string
       oidc-audience:
         description: OIDC audience value for token
-        required: true
+        required: false
         type: string
+        default: ${{ github.repository_owner }}
       oidc-provider-name:
         description: JFrog OIDC provider name
-        required: true
+        required: false
         type: string
+        default: gh-${{ github.repository_owner }}
       version:
         description: Version of the artifact to upload
         required: true
