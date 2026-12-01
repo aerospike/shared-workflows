@@ -1,4 +1,9 @@
 paths:
+  # GitHub supports concurrency.queue, but actionlint 1.7.12 and earlier reject it as an unknown key.
+  # Remove this entry once a release with https://github.com/rhysd/actionlint/pull/654 is pinned in .trunk/trunk.yaml.
+  .github/workflows/reusable_promote-release-bundle.yaml:
+    ignore:
+      - unexpected key "queue" for "concurrency" section
   .github/workflows/reusable_*.yaml:
     ignore:
       - property "workflow_(sha|repository)" is not defined in object type
