@@ -14,62 +14,12 @@ setup_file() {
   [[ "$output" == *"All reusable workflow permission scopes are valid."* ]]
 }
 
-@test "reusable_create-release-bundle has no workflow-scoped actions: read" {
-  file="$WORKFLOWS_DIR/reusable_create-release-bundle.yaml"
-  run awk '
-    BEGIN { in_perms = 0; bad = 0 }
-    /^permissions:[[:space:]]*$/ { in_perms = 1; next }
-    in_perms {
-      if ($0 ~ /^[^[:space:]]/) { exit }
-      if ($0 ~ /^  actions:[[:space:]]*/) { bad = 1 }
-    }
-    END { exit bad ? 1 : 0 }
-  ' "$file"
-  [ "$status" -eq 0 ]
-}
-
-@test "reusable_deploy-artifacts has no workflow-scoped actions: write" {
-  file="$WORKFLOWS_DIR/reusable_deploy-artifacts.yaml"
-  run awk '
-    BEGIN { in_perms = 0; bad = 0 }
-    /^permissions:[[:space:]]*$/ { in_perms = 1; next }
-    in_perms {
-      if ($0 ~ /^[^[:space:]]/) { exit }
-      if ($0 ~ /^  actions:[[:space:]]*/) { bad = 1 }
-    }
-    END { exit bad ? 1 : 0 }
-  ' "$file"
-  [ "$status" -eq 0 ]
-}
-
-@test "reusable_create-release-bundle declares no job-scoped actions permission" {
-  file="$WORKFLOWS_DIR/reusable_create-release-bundle.yaml"
-  run awk '
-    BEGIN { in_jobs = 0; in_job_perms = 0; bad = 0 }
-    /^jobs:[[:space:]]*$/ { in_jobs = 1; next }
-    in_jobs {
-      if ($0 ~ /^[^[:space:]]/) { exit }
-      if ($0 ~ /^    permissions:[[:space:]]*$/) { in_job_perms = 1; next }
-      if (in_job_perms && $0 ~ /^      actions:[[:space:]]*/) { bad = 1 }
-    }
-    END { exit bad ? 1 : 0 }
-  ' "$file"
-  [ "$status" -eq 0 ]
-}
-
-@test "reusable_deploy-artifacts declares no job-scoped actions permission" {
-  file="$WORKFLOWS_DIR/reusable_deploy-artifacts.yaml"
-  run awk '
-    BEGIN { in_jobs = 0; in_job_perms = 0; bad = 0 }
-    /^jobs:[[:space:]]*$/ { in_jobs = 1; next }
-    in_jobs {
-      if ($0 ~ /^[^[:space:]]/) { exit }
-      if ($0 ~ /^    permissions:[[:space:]]*$/) { in_job_perms = 1; next }
-      if (in_job_perms && $0 ~ /^      actions:[[:space:]]*/) { bad = 1 }
-    }
-    END { exit bad ? 1 : 0 }
-  ' "$file"
-  [ "$status" -eq 0 ]
+@test "create-release-bundle and deploy-artifacts jobs request no actions permission" {
+  local wf granted
+  for wf in reusable_create-release-bundle.yaml reusable_deploy-artifacts.yaml; do
+    granted="$(yq -r '.jobs[].permissions.actions // ""' "$WORKFLOWS_DIR/$wf" | tr -d '\n')"
+    [ -z "$granted" ] || { echo "$wf: actions: $granted"; return 1; }
+  done
 }
 
 @test "checker rejects workflow-scoped actions permissions in a synthetic workflow" {
