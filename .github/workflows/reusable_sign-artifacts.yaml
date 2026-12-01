@@ -3,15 +3,6 @@ name: Sign Artifacts
 on:
   workflow_call:
     inputs:
-      # Required inputs
-      gh-workflows-ref:
-        description: |
-          Git reference for shared-workflows checkout. Should match the version in your 'uses:' line.
-          GitHub Actions doesn't expose the called workflow's ref, so this is required.
-          See: .github/workflows/docs/why-gh-workflows-ref.md
-        required: true
-        type: string
-
       # Optional inputs
       gh-artifact-name:
         description: Name to upload signed artifacts as
@@ -33,6 +24,11 @@ on:
         required: false
         type: string
         default: build-artifacts
+      gh-workflows-ref:
+        description: Deprecated and ignored. Will be removed in a future release.
+        required: false
+        type: string
+        default: ""
       runs-on:
         description: The runner to use for the build
         required: false
@@ -146,17 +142,31 @@ jobs:
             exit 0
           fi
           echo "enabled=true" >> "$GITHUB_OUTPUT"
+      - name: Verify shared-workflows commit
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          GH_WORKFLOWS_REF: ${{ inputs.gh-workflows-ref }}
+        run: |
+          if [[ -z $WORKFLOW_SHA || -z $WORKFLOW_REPOSITORY ]]; then
+            echo "::error::job.workflow_sha or job.workflow_repository is empty, so this workflow cannot check out its own commit of shared-workflows."
+            exit 1
+          fi
+          if [[ -n $GH_WORKFLOWS_REF ]]; then
+            echo "::warning::gh-workflows-ref is deprecated and ignored. Will be removed in a future release. Using ${WORKFLOW_REPOSITORY}@${WORKFLOW_SHA}."
+          fi
       - name: Checkout shared-workflows repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: aerospike/shared-workflows
-          ref: ${{ inputs.gh-workflows-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: ${{ inputs.gh-checkout-path }}
           fetch-depth: 1
 
       - name: Set up GPG
         if: steps.gpg-signing.outputs.enabled == 'true'
-        uses: aerospike/shared-workflows/.github/actions/setup-gpg@2514a12b2273fbb291ddb2c2dd622676e8f53e2f # v5.0.0
+        uses: $/.github/actions/setup-gpg
         with:
           gpg-private-key: ${{ secrets.gpg-private-key }}
           gpg-public-key: ${{ secrets.gpg-public-key }}

@@ -79,10 +79,6 @@ setup_file() {
 name: Bad Example
 on:
   workflow_call:
-    inputs:
-      gh-workflows-ref:
-        required: true
-        type: string
 permissions:
   contents: read
   id-token: write

@@ -23,7 +23,7 @@ This is a reusable GitHub Actions workflow that signs binary artifacts using GPG
 | `gh-artifact-name`      | `string` | No       | Name for the uploaded signed artifacts. Default: `signed-artifacts`                     |
 | `gh-retention-days`     | `number` | No       | Number of days to retain the signed artifacts. Default: `1`                             |
 | `gh-checkout-path`      | `string` | No       | Directory to checkout the shared-workflows repository into. Default: `shared-workflows` |
-| `gh-workflows-ref`      | `string` | Yes      | Git ref for shared-workflows (**should match your `uses:` version**)                    |
+| `gh-workflows-ref`      | `string` | No       | Deprecated and ignored. Will be removed in a future release.                            |
 | `runs-on`               | `string` | No       | The runner to use. Default: `ubuntu-22.04`                                              |
 | `nuget-environment`     | `string` | No       | SSL.com environment name for NuGet signing. Default: `PROD`                             |
 
@@ -58,12 +58,11 @@ From another workflow:
 ```yaml
 jobs:
   sign:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@<sha> # vX.Y.Z
     with:
       gh-unsigned-artifacts: test-fixtures
       gh-artifact-name: signed-artifacts # optional, defaults to signed-artifacts
       gh-retention-days: 7 # optional, defaults to 1
-      gh-workflows-ref: v3.2.0 # Should match the version in your 'uses:' line
     secrets:
       gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
       gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
@@ -74,10 +73,6 @@ jobs:
       credential_id: ${{ secrets.CREDENTIAL_ID }}
       es-totp_secret: ${{ secrets.ES_TOTP_SECRET }}
 ```
-
-## Required: gh-workflows-ref
-
-The `gh-workflows-ref` input is **required** and must match the version in your `uses:` line. See [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md) for details.
 
 ## Outputs
 

@@ -41,7 +41,6 @@ release-bundle:
   needs: [artifacts, image]
   uses: aerospike/shared-workflows/.github/workflows/reusable_create-release-bundle.yaml@<sha> # vX.Y.Z
   with:
-    gh-workflows-ref: <sha>
     jf-build-names: >-
       ${{ needs.artifacts.outputs.jf-build-name }}:${{ needs.artifacts.outputs.jf-build-id }},${{ needs.image.outputs.jf-build-name }}:${{ needs.image.outputs.jf-build-id }}
     jf-bundle-name: my-release
@@ -69,7 +68,7 @@ The `delete-release-bundle` composite action deletes a bundle version if it exis
 
 ```yaml
 delete-existing-bundle:
-  uses: aerospike/shared-workflows/.github/actions/delete-release-bundle@v3.2.0
+  uses: aerospike/shared-workflows/.github/actions/delete-release-bundle@<sha> # vX.Y.Z
   with:
     bundle-name: my-release
     version: 1.2.3

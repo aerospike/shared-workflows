@@ -27,9 +27,8 @@ Those two grants cover every stage. See [deploy-artifacts README](../deploy-arti
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3

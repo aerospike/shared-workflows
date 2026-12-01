@@ -58,7 +58,6 @@ jobs:
       jf-build-name: integration-test-deploy-${{ github.run_id }}
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}
       version: v1.0.0-inttest
-      gh-workflows-ref: ${{ github.sha }}
       gh-checkout-path: .
       gh-artifact-name: integration-test-fixtures
       jf-url: https://artifact.aerospike.io

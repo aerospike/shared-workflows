@@ -66,9 +66,8 @@ permissions:
 
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0 # Must match @v3.2.0 above
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -120,9 +119,8 @@ To sign and notarize macOS artifacts (.pkg, .dmg, Mach-O binaries), add the `sig
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -150,9 +148,8 @@ To Authenticode-sign Windows executables (.exe, .msi, .msix) via SSL.com eSigner
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -223,9 +220,8 @@ Precedence is always: **matrix entry override → workflow input defaults**.
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -299,9 +295,8 @@ Go modules are source-only zip archives. Since Go has no built-in packaging comm
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
       jf-project: my-project
       jf-build-name: my-gomod
       version: 1.2.3
@@ -324,9 +319,8 @@ Helm charts use `helm package` in the build script. The sign stage automatically
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
       jf-project: my-project
       jf-build-name: my-chart
       version: 1.2.3
@@ -351,10 +345,6 @@ For chart linting and unit tests in PRs, run [chart-testing (`ct`)](https://gith
 - [example_artifacts-cicd.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_artifacts-cicd.yaml): drop-in orchestrated pipeline with multi-ecosystem matrix (C, .NET, npm, Java, Python, Go, Helm)
 - [example_win-signing.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_win-signing.yaml): orchestrated pipeline with Windows Authenticode signing
 - [example_expanded-integration.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_expanded-integration.yaml): exhaustive multi-ecosystem integration showcase
-
----
-
-See [Why gh-workflows-ref is required](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/why-gh-workflows-ref.md) for details on this GitHub Actions limitation.
 
 ---
 

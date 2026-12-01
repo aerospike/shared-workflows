@@ -98,10 +98,9 @@ Deploy parent:     {run_id}-{run_attempt}
 ```yaml
 sign-mac:
   needs: collect
-  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-mac-artifacts.yaml@v3.2.0
+  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-mac-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
-    gh-workflows-ref: v3.2.0
     signing-identity: "Developer ID Application: Aerospike, Inc. (22224RFU67)"
     installer-identity: "Developer ID Installer: Aerospike, Inc. (22224RFU67)"
     artifact-glob: "*.pkg"
@@ -116,10 +115,9 @@ sign-mac:
 sign:
   needs: [collect, sign-mac]
   if: always() && !cancelled() && !failure()
-  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@v3.2.0
+  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
-    gh-workflows-ref: v3.2.0
   secrets: inherit
 ```
 
@@ -130,10 +128,9 @@ The `if: always() && !cancelled() && !failure()` on the GPG sign job ensures it 
 ```yaml
 sign-windows:
   needs: collect
-  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-win-artifacts.yaml@v3.2.0
+  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-win-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
-    gh-workflows-ref: v3.2.0
     runs-on: windows-2025
     artifact-glob: "*.exe,*.msi,*.msix"
     signing-identity: "My Product Inc." # Optional display name
@@ -146,10 +143,9 @@ sign-windows:
 sign:
   needs: [collect, sign-mac, sign-windows]
   if: always() && !cancelled() && !failure()
-  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@v3.2.0
+  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
-    gh-workflows-ref: v3.2.0
   secrets: inherit
 ```
 
@@ -207,10 +203,6 @@ At Aerospike, release bundles are the only way artifacts are promoted between en
 - [example_composable-matrix.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_composable-matrix.yaml): multi-ecosystem matrix builds (DEB/RPM, npm, Java, Python, Go, Helm) with custom test step, release bundle lifecycle, and promotion
 - [example_win-signing.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_win-signing.yaml): Windows Authenticode signing wired into a composable pipeline
 - [example_expanded-integration.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_expanded-integration.yaml): exhaustive composable showcase with custom packaging and downstream artifact consumption
-
----
-
-See [Why gh-workflows-ref is required](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/why-gh-workflows-ref.md) for details on this GitHub Actions limitation.
 
 ---
 

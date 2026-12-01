@@ -64,7 +64,6 @@ jobs:
     uses: ./.github/workflows/reusable_sign-mac-artifacts.yaml
     with:
       gh-unsigned-artifacts: build-artifacts
-      gh-workflows-ref: ${{ github.sha }}
       signing-identity: ${{ vars.APPLE_SIGNING_IDENTITY }}
       installer-identity: ${{ vars.APPLE_INSTALLER_IDENTITY }}
       notarize: true

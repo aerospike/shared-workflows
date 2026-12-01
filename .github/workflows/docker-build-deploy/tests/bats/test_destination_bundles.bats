@@ -144,7 +144,6 @@ EOF
         [ "$(printf '%s\n' "$bundle_job" | grep -c . || true)" -eq 1 ]
         [ "$(job_get "$bundle_job" 'with."jf-bundle-name"')" = "test-docker-release" ]
         [ "$(job_get "$bundle_job" 'with."jf-project"')" = "test" ]
-        [ "$(job_get "$bundle_job" 'with."gh-workflows-ref"')" = '${{ github.sha }}' ]
         [ -z "$(job_get "$bundle_job" 'with."jf-bundle-revision" // ""')" ]
         [ "$(job_get "$bundle_job" 'with."dry-run" // false')" = "false" ]
 

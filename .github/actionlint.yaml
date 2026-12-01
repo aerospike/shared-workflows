@@ -1,0 +1,5 @@
+paths:
+  .github/workflows/reusable_*.yaml:
+    ignore:
+      - property "workflow_(sha|repository)" is not defined in object type
+      - specifying action "\$/

@@ -46,7 +46,6 @@ jobs:
     uses: ./.github/workflows/reusable_sign-mac-artifacts.yaml
     with:
       gh-unsigned-artifacts: build-artifacts
-      gh-workflows-ref: ${{ github.sha }}
       signing-identity: "Developer ID Application: Test (TESTID)"
       installer-identity: "Developer ID Installer: Test (TESTID)"
       notarize: false

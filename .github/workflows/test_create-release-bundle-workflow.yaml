@@ -58,7 +58,6 @@ jobs:
     if: needs.changes.outputs.run == 'true'
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: test-build-1:1728052628123,test-build-2:1728052628123
       jf-bundle-name: test-release-bundle
@@ -79,7 +78,6 @@ jobs:
       contents: read
       id-token: write
     with:
-      gh-workflows-ref: ${{ github.sha }}
       gh-checkout-path: .
       jf-project: test
       jf-bundle-name: test-promote-guard-probe
