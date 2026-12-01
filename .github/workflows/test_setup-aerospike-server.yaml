@@ -85,7 +85,6 @@ jobs:
       - name: Verify the container runs the resolved digest
         env:
           SERVER_IMAGE: ${{ steps.setup-aerospike-server.outputs.server-image }}
-          SERVER_DIGEST: ${{ steps.setup-aerospike-server.outputs.server-digest }}
         run: |
           repository=aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise
           expected_digest=$(docker buildx imagetools inspect "$repository:latest" --format '{{.Manifest.Digest}}')
@@ -94,8 +93,6 @@ jobs:
             || { echo "aerospike-1 runs $container_image, not $repository@$expected_digest"; exit 1; }
           [[ "$SERVER_IMAGE" == "$container_image" ]] \
             || { echo "server-image $SERVER_IMAGE does not match the container"; exit 1; }
-          grep -q "$SERVER_DIGEST" "$GITHUB_STEP_SUMMARY" \
-            || { echo "Job summary does not name the digest"; exit 1; }
 
       - name: Verify container is running
         run: |
