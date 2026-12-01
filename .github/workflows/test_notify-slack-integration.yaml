@@ -102,7 +102,7 @@ jobs:
       message-type: ${{ inputs.message-type }}
       title: Integration test notification (dry-run)
       subtitle: ${{ inputs.message-type }} from test_notify-slack-integration.yaml
-      slack-channel-id: C0123456789
+      slack-channel-id: ${{ inputs.slack-channel-id }}
       dry-run: true
       child-blocks: |
         [
