@@ -218,18 +218,6 @@ jobs:
             exit 1
           fi
 
-      - name: Check jfrog-token-secret
-        shell: bash
-        env:
-          JFROG_TOKEN_SECRET: ${{ inputs.jfrog-token-secret }}
-          JF_GO_REPO: ${{ inputs.jf-go-repo }}
-        run: |
-          set -euo pipefail
-          if [ "$JFROG_TOKEN_SECRET" = false ] && [ -n "$JF_GO_REPO" ]; then
-            echo "::error::jfrog-token-secret is false, but jf-go-repo is set and its goproxy build secret contains the same JFrog token. Unset jf-go-repo or set jfrog-token-secret to true."
-            exit 1
-          fi
-
       - name: Parse platforms into matrix
         id: parse
         shell: bash
@@ -614,6 +602,10 @@ jobs:
 
           jf_go_repo="${JF_GO_REPO:-}"
           if [ -n "$jf_go_repo" ]; then
+            if [ "$JFROG_TOKEN_SECRET" != true ]; then
+              echo "::error::jfrog-token-secret is false, but jf-go-repo is set and its goproxy build secret contains the same JFrog token. Unset jf-go-repo or set jfrog-token-secret to true."
+              exit 1
+            fi
             # OIDC users and tokens contain characters reserved in a URL
             # userinfo component ('@', ':', '/', '+'), so they must be encoded.
             oidc_user_enc=$(jq -rn 'env.OIDC_USER | @uri')
