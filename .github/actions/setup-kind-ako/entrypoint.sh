@@ -110,7 +110,7 @@ write_kind_config() {
 }
 
 prepare_node() {
-    local ip corefile
+    local ip
     kubectl taint nodes --all node-role.kubernetes.io/control-plane:NoSchedule- || true
     kubectl taint nodes --all node-role.kubernetes.io/master:NoSchedule- || true
     if [[ $ALTERNATE_ACCESS == configuredIP ]]; then
@@ -123,18 +123,8 @@ prepare_node() {
 
     ENDPOINT_NODE=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')
     ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
-    corefile=$(kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' |
-        awk -v entry="${ip} ${ENDPOINT_HOSTNAME}" \
-            '{ print } /^\.:53 \{/ { print "    hosts {\n        " entry "\n        fallthrough\n    }" }')
-    [[ $corefile == *"${ip} ${ENDPOINT_HOSTNAME}"* ]] || error "Corefile has no '.:53 {' server block"
-    printf '%s\n' "$corefile" >"$WORK_DIR/Corefile"
-    kubectl -n kube-system create configmap coredns --from-file="Corefile=$WORK_DIR/Corefile" \
-        --dry-run=client -o yaml | kubectl apply -f -
-    kubectl -n kube-system rollout restart deploy/coredns
-    kubectl -n kube-system rollout status deploy/coredns --timeout=180s
-
     echo "${ip} ${ENDPOINT_HOSTNAME}" | sudo tee -a /etc/hosts >/dev/null
-    echo "CoreDNS and the runner resolve ${ENDPOINT_HOSTNAME} to ${ip}"
+    echo "The runner resolves ${ENDPOINT_HOSTNAME} to ${ip}"
 }
 
 # helm search, like helm install without --version, skips prereleases.
@@ -338,9 +328,9 @@ cmd_setup() {
     mkdir -p "$WORK_DIR"
     echo "::add-mask::${ADMIN_PASSWORD}"
     if [[ $ALTERNATE_ACCESS == configuredIP ]]; then
-        run_group "Label the node and add the CoreDNS entry" prepare_node
+        run_group "Label the node and add the runner hosts entry" prepare_node
     else
-        run_group "Add the CoreDNS entry" prepare_node
+        run_group "Add the runner hosts entry" prepare_node
     fi
     run_group "Install cert-manager and AKO" install_ako
     run_group "Apply AerospikeCluster" deploy_cluster

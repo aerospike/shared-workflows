@@ -2,9 +2,8 @@ name: Setup kind and AKO
 description: >
   Starts a kind cluster, installs the chosen Aerospike Kubernetes Operator
   version, applies an AerospikeCluster with configuredIP or networkLoadBalancer
-  alternate access and one or many pods per node, installs ingress-nginx with a
-  tcp-services ConfigMap, and adds the CoreDNS entry that lets the server
-  resolve the endpoint hostname.
+  alternate access and one or many pods per node, and installs ingress-nginx
+  with a tcp-services ConfigMap.
 
 inputs:
   admin-password:
@@ -78,7 +77,7 @@ outputs:
     description: alternateAccess the AerospikeCluster was built with
     value: ${{ steps.setup.outputs.alternate-access }}
   endpoint-hostname:
-    description: Hostname the client and the server both resolve
+    description: Hostname the server advertises as its alternate access address
     value: ${{ steps.setup.outputs.endpoint-hostname }}
   ingress-ports:
     description: Comma-separated ingress-nginx tcp-services host ports

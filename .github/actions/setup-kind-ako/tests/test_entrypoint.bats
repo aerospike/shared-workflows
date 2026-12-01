@@ -20,6 +20,7 @@ setup() {
     export ALTERNATE_ACCESS=configuredIP
     export MULTI_POD_PER_HOST=true
     export CALLS="$TEST_TMPDIR/calls"
+    export HOSTS_FILE="$TEST_TMPDIR/hosts"
     export CRD_ENUM='["pod","hostInternal","hostExternal","configuredIP","customInterface"]'
     WORK_DIR="$TEST_TMPDIR/setup-kind-ako"
     MANIFEST="$WORK_DIR/aerospike-cluster.yaml"
@@ -39,13 +40,12 @@ EOF
 echo "kubectl $*" >>"$CALLS"
 case "$*" in
 *"get crd"*) printf '%s' "$CRD_ENUM" ;;
-*"get cm coredns"*) printf '.:53 {\n    errors\n}\n' ;;
 *"get nodes"*) printf '172.18.0.2' ;;
 esac
 EOF
     cat >"$TEST_TMPDIR/bin/sudo" <<'EOF'
 #!/usr/bin/env bash
-cat >/dev/null
+cat >>"$HOSTS_FILE"
 EOF
     chmod +x "$TEST_TMPDIR/bin/"*
 }
@@ -266,15 +266,15 @@ teardown() {
 
     [ "$status" -eq 0 ]
     grep -qx 'kubectl label nodes --all aerospike.com/configured-alternate-access-address=as-endpoint.test --overwrite' "$CALLS"
-    grep -q '172.18.0.2 as-endpoint.test' "$WORK_DIR/Corefile"
+    grep -qx '172.18.0.2 as-endpoint.test' "$HOSTS_FILE"
 }
 
-@test "networkLoadBalancer labels no node and keeps the CoreDNS entry" {
+@test "networkLoadBalancer labels no node and adds the runner hosts entry" {
     ALTERNATE_ACCESS=networkLoadBalancer run_function 'prepare_node'
 
     [ "$status" -eq 0 ]
     ! grep -q 'kubectl label' "$CALLS" || false
-    grep -q '172.18.0.2 as-endpoint.test' "$WORK_DIR/Corefile"
+    grep -qx '172.18.0.2 as-endpoint.test' "$HOSTS_FILE"
 }
 
 @test "configuredIP renders the base values with the AKO chart version" {
