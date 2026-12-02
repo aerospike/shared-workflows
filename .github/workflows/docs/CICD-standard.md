@@ -176,7 +176,7 @@ Required secrets (set at org or repo level): `ES_OV_USERNAME`, `ES_OV_PASSWORD`,
 
 ### Build-info
 
-The orchestrator publishes JFrog build-info records that trace artifacts back to the environment and commit that produced them. You don't need to manage this directly, but understanding the structure helps when inspecting builds in JFrog or debugging deployment issues.
+The orchestrator publishes JFrog build-info records that trace artifacts back to the environment and commit that produced them.
 
 Each pipeline run produces a tree of build-info records:
 

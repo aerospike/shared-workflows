@@ -84,7 +84,7 @@ Artifacts arrive in `build-artifacts/` as a flat collection from the sign stage.
 - `.crate` files are validated with `is_crate_package()` (Cargo.toml `[package]` name and version) before structuring; invalid archives are skipped
 - Gzipped tarballs (`.tgz` and `.tar.gz`) and zip archives (`.zip`) are inspected with content-based detectors to distinguish npm packages, PyPI source distributions, Go modules, Helm charts (`.tgz` containing `Chart.yaml`), and generic archives
 - Companion files (defined per type in `TYPE_COMPANIONS`) are automatically copied alongside their primary artifact
-- A `release-bundle-record.json` in the artifacts root is written to `generic/docker/docker-images.json`. See [Docker and OCI bundle metadata](#docker-and-oci-bundle-metadata)
+- `release-bundle-record.json`: see [Docker and OCI bundle metadata](#docker-and-oci-bundle-metadata)
 - Generic catches everything not claimed by the above
 
 ### 2. Upload phase
@@ -267,8 +267,4 @@ permissions:
   id-token: write
 ```
 
-## Prerequisites
-
-- JFrog Artifactory instance with OIDC authentication configured
-- GitHub Actions with OIDC token access to Artifactory
-- Build artifacts available as downloadable artifacts
+The JFrog OIDC provider named by `oidc-provider-name` needs an identity mapping that grants the caller's repository deploy permission on the target repositories.

@@ -42,3 +42,12 @@ jobs:
 
       - name: Run notify-slack bats tests
         run: bats .github/actions/notify-slack/tests/test_prep_blockkit.bats
+
+      - name: Run notify-slack action (dry-run)
+        uses: ./.github/actions/notify-slack
+        with:
+          message-type: info
+          title: notify-slack action test
+          subtitle: dry-run from test_notify-slack.yaml
+          slack-channel-id: C0123456789
+          dry-run: "true"
