@@ -72,8 +72,8 @@ inputs:
   skip-coredns-entry:
     description: >
       true skips the CoreDNS entry for the endpoint hostname. Set it only with a
-      server-image that includes SERVER-1839 (8.2.1 or later). Any other server
-      resolves the hostname at startup and exits without the entry.
+      server-image on server 8.2.1 or later. Earlier servers resolve the hostname
+      at startup and exit without the entry.
     required: false
     default: "false"
 
