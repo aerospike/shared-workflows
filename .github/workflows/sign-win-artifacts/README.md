@@ -2,7 +2,7 @@
 
 This reusable workflow signs **Windows Authenticode** artifacts (`.exe`, `.msi`, `.msix`) using **SSL.com eSigner CodeSignTool**, mirroring the layout of [`reusable_sign-mac-artifacts.yaml`](../reusable_sign-mac-artifacts.yaml): download artifact tree, sign selected files, re-upload with `overwrite: true`.
 
-Apple certificates and identities from Mac signing **do not apply** here. Windows signing uses **OV**-scoped workflow secrets (`es_ov_username`, `es_ov_password`, `es_ov_credential_id`, `es_ov_totp_secret`), typically mapped from repository secrets **`ES_OV_USERNAME`**, **`ES_OV_PASSWORD`**, **`ES_OV_CREDENTIAL_ID`**, and **`ES_OV_TOTP_SECRET`**. NuGet signing in [`reusable_sign-artifacts.yaml`](../reusable_sign-artifacts.yaml) still uses the separate `es-username` / `es-password` / `credential_id` / `es-totp_secret` inputs (often backed by different repo secret names); you can map both sets from the same SSL.com account if you choose.
+Apple certificates and identities from Mac signing **do not apply** here. Windows signing uses **OV**-scoped workflow secrets (`es_ov_username`, `es_ov_password`, `es_ov_credential_id`, `es_ov_totp_secret`), typically mapped from repository secrets **`ES_OV_USERNAME`**, **`ES_OV_PASSWORD`**, **`ES_OV_CREDENTIAL_ID`**, and **`ES_OV_TOTP_SECRET`**. NuGet signing in [`reusable_sign-artifacts.yaml`](../reusable_sign-artifacts.yaml) still uses the separate `es-username` / `es-password` / `credential_id` / `es-totp_secret` inputs.
 
 The default runner is **`windows-2025`** (Git Bash) so **CodeSignTool.bat** from the official Windows bundle is used. If CodeSignTool rejects a specific MSIX payload, SSL.com also documents **eSigner CKA + Microsoft SignTool** as an alternative.
 
@@ -14,13 +14,13 @@ When this job runs **before** [`reusable_sign-artifacts.yaml`](../reusable_sign-
 
 | Name                    | Type      | Required | Description                                                                                                                                                         |
 | ----------------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gh-workflows-ref`      | `string`  | Yes      | Git ref for shared-workflows (**must match your `uses:` version**)                                                                                                  |
 | `artifact-glob`         | `string`  | No       | Glob for signing scope (default: `**/*`). Use one pattern or **comma-separated** patterns (spaces optional), e.g. `*.exe,*.msi,*.msix`. Full tree is always copied. |
 | `codesigntool-version`  | `string`  | No       | CodeSignTool release to install from GitHub (default: `1.3.2`). Ignored when `dry-run: true`.                                                                       |
 | `dry-run`               | `boolean` | No       | Skip CodeSignTool and eSigner secret requirements. Default: `false`                                                                                                 |
 | `gh-checkout-path`      | `string`  | No       | Checkout path for shared-workflows. Default: `shared-workflows`                                                                                                     |
 | `gh-retention-days`     | `number`  | No       | Artifact retention days. Default: `1`                                                                                                                               |
 | `gh-unsigned-artifacts` | `string`  | No       | GitHub artifact name to download and overwrite. Default: `build-artifacts`                                                                                          |
+| `gh-workflows-ref`      | `string`  | No       | Deprecated and ignored. Will be removed in a future release.                                                                                                        |
 | `runs-on`               | `string`  | No       | Runner label. Default: `windows-2025` (Git Bash; Linux values still install `CodeSignTool.sh`)                                                                      |
 | `signing-identity`      | `string`  | No       | Optional MSI display name (CodeSignTool `-program_name`). Often your product name.                                                                                  |
 
@@ -50,10 +50,9 @@ When `dry-run: true`, these secrets may be omitted.
 ```yaml
 jobs:
   sign-win:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_sign-win-artifacts.yaml@v4.0.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_sign-win-artifacts.yaml@<sha> # vX.Y.Z
     with:
       gh-unsigned-artifacts: build-artifacts
-      gh-workflows-ref: v4.0.0
       signing-identity: "My Product Installer"
       artifact-glob: "*.exe,*.msi,*.msix"
     secrets:
@@ -62,10 +61,6 @@ jobs:
       es_ov_credential_id: ${{ secrets.ES_OV_CREDENTIAL_ID }}
       es_ov_totp_secret: ${{ secrets.ES_OV_TOTP_SECRET }}
 ```
-
-## Required: gh-workflows-ref
-
-Same requirement as other reusable workflows; see [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md).
 
 ## Outputs
 

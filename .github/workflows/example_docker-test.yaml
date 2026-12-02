@@ -91,7 +91,6 @@ jobs:
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     if: github.event_name == 'workflow_dispatch'
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: ${{ needs.build-test-deploy.outputs.jf-build-name }}:${{ needs.build-test-deploy.outputs.jf-build-id }}
       jf-bundle-name: test-docker-release

@@ -45,7 +45,6 @@ jobs:
     needs: upload-fixtures
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       gh-checkout-path: .
       gh-artifact-name: maven-bundle-fixtures
       gh-upload-bundle-metadata: true
@@ -56,8 +55,6 @@ jobs:
       jf-metadata-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-metadata
       version: v1.0.0-bundle-meta-test
       jf-url: https://artifact.aerospike.io
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
       dry-run: true
 
   verify:

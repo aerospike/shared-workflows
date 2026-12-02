@@ -37,18 +37,16 @@ write_secrets() {
     [ "$(ls "$SECRETS_DIR" | tr '\n' ' ')" = "goproxy gpg_public_key jfrog_token token " ]
 }
 
-@test "jfrog-token-secret false leaves out jfrog_token and keeps the caller's secrets" {
-    write_secrets '{"token": "abc123"}' platforms-go-virtual false
-    [ "$status" -eq 0 ]
-    [ "$(ls "$SECRETS_DIR" | tr '\n' ' ')" = "goproxy token " ]
-    ! grep -q jfrog_token "${BATS_TEST_TMPDIR}/github_env"
-}
-
-@test "jfrog-token-secret false with no other secrets passes no secret files" {
+@test "jfrog-token-secret false writes no file containing the token" {
     write_secrets '{}' '' false
     [ "$status" -eq 0 ]
     [ -z "$(ls -A "$SECRETS_DIR")" ]
     [ "$(cat "${BATS_TEST_TMPDIR}/github_env")" = $'BUILD_SECRET_FILES<<EOF\nEOF' ]
+
+    write_secrets '{}' platforms-go-virtual false
+    [ "$status" -eq 1 ]
+    [[ $output == "::error::jfrog-token-secret is false"* ]]
+    [ -z "$(ls -A "$SECRETS_DIR")" ]
 }
 
 @test "rejects a key that is not a plain filename" {

@@ -12,14 +12,14 @@ reusable_notify-slack.yaml
 
 ## Reusable workflow (recommended)
 
-[`reusable_notify-slack.yaml`](../reusable_notify-slack.yaml) checks out `shared-workflows` (sparse: notify + send actions) and reads `SLACK_BOT_TOKEN` from the **shared-workflows** repo secret. Callers do not pass a Slack secret; they still provide `slack-channel-id`.
+[`reusable_notify-slack.yaml`](../reusable_notify-slack.yaml) checks out `shared-workflows` (sparse: notify and send actions). Callers provide `slack-channel-id` and, for a live post, the `slack-bot-token` secret.
 
 ```yaml
 notify-failure:
+  needs: build
   if: failure()
   uses: aerospike/shared-workflows/.github/workflows/reusable_notify-slack.yaml@<sha> # vX.Y.Z
   with:
-    gh-workflows-ref: <sha>
     message-type: fail
     title: CI failed
     subtitle: ${{ github.repository }}
@@ -34,6 +34,8 @@ notify-failure:
           }
         }
       ]
+  secrets:
+    slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
 ```
 
 ### Message types
@@ -48,17 +50,16 @@ notify-failure:
 
 ## Composable actions
 
-When you need custom steps between build and send, checkout actions and call [`notify-slack`](../../actions/notify-slack/README.md) directly. See [`send-slack`](../../actions/send-slack/README.md) for transport-only usage.
+When you need custom steps between build and send, call the [`notify-slack`](../../actions/notify-slack/README.md) action directly. See [`send-slack`](../../actions/send-slack/README.md) for transport-only usage.
 
 ## Secrets and setup
 
-| Secret / var             | Where                        | Purpose                           |
-| ------------------------ | ---------------------------- | --------------------------------- |
-| `SLACK_BOT_TOKEN`        | shared-workflows repo secret | Bot token for live posts          |
-| `SLACK_TEST_CHANNEL_ID`  | shared-workflows repo secret | Optional integration test channel |
-| `slack-channel-id` input | Consumer repo vars/secrets   | Target channel per project        |
+| Secret / var             | Where                      | Purpose                                    |
+| ------------------------ | -------------------------- | ------------------------------------------ |
+| `slack-bot-token` secret | Caller repo or org secret  | Bot token with `chat:write` for live posts |
+| `slack-channel-id` input | Consumer repo vars/secrets | Target channel per project                 |
 
-Configure `SLACK_BOT_TOKEN` on shared-workflows before live posting works. Dry-run mode does not require a token.
+Dry-run mode does not require a token.
 
 ## Skip and failure behavior
 
@@ -76,8 +77,8 @@ Hard failures:
 
 ## Examples and tests
 
-| Workflow                             | Purpose                                   |
-| ------------------------------------ | ----------------------------------------- |
-| `example_notify-slack.yaml`          | Dry-run matrix for all five message types |
-| `test_notify-slack.yaml`             | Unit + bats tests on PR                   |
-| `test_notify-slack-integration.yaml` | Optional live post (`live-post` input)    |
+| Workflow                             | Purpose                                                        |
+| ------------------------------------ | -------------------------------------------------------------- |
+| `example_notify-slack.yaml`          | Dry-run matrix for all five message types                      |
+| `test_notify-slack.yaml`             | Unit + bats tests on PR                                        |
+| `test_notify-slack-integration.yaml` | Optional live post (`live-post` and `slack-channel-id` inputs) |

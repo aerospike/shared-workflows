@@ -18,13 +18,13 @@ The workflow downloads the full artifact tree, signs only the files matching `ar
 
 | Name                    | Type      | Required | Description                                                                             |
 | ----------------------- | --------- | -------- | --------------------------------------------------------------------------------------- |
-| `gh-workflows-ref`      | `string`  | Yes      | Git ref for shared-workflows (**should match your `uses:` version**)                    |
 | `signing-identity`      | `string`  | Yes      | Apple codesign identity (e.g. `Developer ID Application: Aerospike, Inc. (TEAMID)`)     |
 | `artifact-glob`         | `string`  | No       | Glob pattern for files to sign (default: `**/*`). Controls signing scope, not download. |
 | `dry-run`               | `boolean` | No       | Run without actual signing or notarization. Default: `false`                            |
 | `gh-checkout-path`      | `string`  | No       | Checkout path for shared-workflows. Default: `shared-workflows`                         |
 | `gh-retention-days`     | `number`  | No       | Artifact retention days. Default: `1`                                                   |
 | `gh-unsigned-artifacts` | `string`  | No       | GitHub artifact name to download and overwrite. Default: `build-artifacts`              |
+| `gh-workflows-ref`      | `string`  | No       | Deprecated and ignored. Will be removed in a future release.                            |
 | `installer-identity`    | `string`  | No       | Apple productsign identity. Required when signing `.pkg` files.                         |
 | `notarize`              | `boolean` | No       | Submit to Apple for notarization after signing. Default: `true`                         |
 | `runs-on`               | `string`  | No       | macOS runner label. Default: `macos-15`                                                 |
@@ -49,10 +49,9 @@ The workflow downloads the full artifact tree, signs only the files matching `ar
 ```yaml
 jobs:
   sign-mac:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_sign-mac-artifacts.yaml@v4.0.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_sign-mac-artifacts.yaml@<sha> # vX.Y.Z
     with:
       gh-unsigned-artifacts: build-artifacts
-      gh-workflows-ref: v4.0.0
       signing-identity: "Developer ID Application: Aerospike, Inc. (22224RFU67)"
       installer-identity: "Developer ID Installer: Aerospike, Inc. (22224RFU67)"
       artifact-glob: "*.pkg"
@@ -70,9 +69,10 @@ jobs:
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v4.0.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v4.0.0
+      oidc-provider-name: gh-aerospike
+      oidc-audience: aerospike
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -84,12 +84,17 @@ jobs:
       mac-signing-identity: "Developer ID Application: Aerospike, Inc. (22224RFU67)"
       mac-installer-identity: "Developer ID Installer: Aerospike, Inc. (22224RFU67)"
       mac-artifact-glob: "*.pkg"
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+      gpg-key-pass: ${{ secrets.GPG_PASS }}
+      apple-application-cert: ${{ secrets.APPLE_APPLICATION_CERT }}
+      apple-id: ${{ secrets.APPLE_ID }}
+      apple-installer-cert: ${{ secrets.APPLE_INSTALLER_CERT }}
+      apple-cert-password: ${{ secrets.APPLE_CERT_PASSWORD }}
+      apple-notarization-password: ${{ secrets.APPLE_NOTARIZATION_PASSWORD }}
+      apple-team-id: ${{ secrets.APPLE_TEAM_ID }}
 ```
-
-## Required: gh-workflows-ref
-
-The `gh-workflows-ref` input is **required** and must match the version in your `uses:` line. See [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md) for details.
 
 ## Outputs
 
@@ -111,16 +116,10 @@ Apple signing modifies files in place, which would invalidate GPG detached signa
 
 ### 1. Export certificates from Keychain Access
 
-On a Mac with your Apple Developer certificates:
+On a Mac with the Developer ID certificates installed, open Keychain Access, select My Certificates, and export each identity on its own with File > Export Items as a Personal Information Exchange (`.p12`) file:
 
-```bash
-# Application certificate (for codesign)
-security find-certificate -c "Developer ID Application" -p > app.pem
-security export -k login.keychain -t identities -f pkcs12 -o app.p12
-
-# Installer certificate (for productsign)
-security export -k login.keychain -t identities -f pkcs12 -o installer.p12
-```
+- Developer ID Application (for codesign) to `app.p12`
+- Developer ID Installer (for productsign) to `installer.p12`
 
 ### 2. Base64-encode for GitHub secrets
 

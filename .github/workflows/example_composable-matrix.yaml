@@ -99,7 +99,6 @@ jobs:
             fpm-extra: --iteration 1ubuntu22.04
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-${{ matrix.distro }}-${{ matrix.arch }}
@@ -134,13 +133,11 @@ jobs:
       gh-artifact-name: build-artifacts-${{ matrix.distro }}-${{ matrix.arch }}
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   build-npm:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-npm-x86_64
@@ -154,13 +151,11 @@ jobs:
       gh-artifact-name: build-artifacts-npm-x86_64
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   build-java:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-java-x86_64
@@ -177,13 +172,11 @@ jobs:
       oidc-audience: aerospike/testing
       setup-java: true
       java-version: "17"
-    secrets: inherit
 
   build-python:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-python-x86_64
@@ -199,13 +192,11 @@ jobs:
       oidc-audience: aerospike/testing
       setup-python: true
       python-version: "3.12"
-    secrets: inherit
 
   build-go:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-go-x86_64
@@ -223,13 +214,11 @@ jobs:
       gh-artifact-name: build-artifacts-go-x86_64
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   build-mac:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-darwin-arm64
@@ -247,13 +236,11 @@ jobs:
       gh-artifact-name: build-artifacts-darwin-arm64
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   build-helm:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-helm-x86_64
@@ -268,7 +255,6 @@ jobs:
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
       setup-helm: true
-    secrets: inherit
 
   # Merge all per-matrix artifacts into a single github artifact for downstream jobs.
   collect:
@@ -328,7 +314,6 @@ jobs:
     needs: test
     uses: ./.github/workflows/reusable_sign-mac-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       signing-identity: "Developer ID Application: Aerospike, Inc. (22224RFU67)"
       installer-identity: "Developer ID Installer: Aerospike, Inc. (22224RFU67)"
       artifact-glob: "*.pkg"
@@ -345,10 +330,6 @@ jobs:
     needs: sign-mac
     if: always() && !cancelled() && needs.sign-mac.result != 'failure'
     uses: ./.github/workflows/reusable_sign-artifacts.yaml
-    with:
-      gh-workflows-ref: ${{ github.sha }}
-      # gh-unsigned-artifacts defaults to build-artifacts (matches collect job output)
-      # gh-artifact-name defaults to signed-artifacts (matches deploy job input)
     secrets:
       gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
       gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
@@ -363,7 +344,6 @@ jobs:
     if: always() && !cancelled() && needs.sign.result == 'success'
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       version: ${{ needs.extract-version.outputs.version }}
@@ -371,7 +351,6 @@ jobs:
       jf-metadata-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
-    secrets: inherit
 
   # WARNING: do not copy this job into a real pipeline.
   #
@@ -418,7 +397,6 @@ jobs:
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     if: always() && !cancelled() && needs.deploy.result == 'success' && github.event_name == 'workflow_dispatch'
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: test-build:${{ github.run_id }}-${{ github.run_attempt }}
       jf-bundle-name: test-release

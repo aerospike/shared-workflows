@@ -141,7 +141,6 @@ jobs:
         #   emulated: false
     with:
       runs-on: ${{ matrix.runs-on }}
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-${{ matrix.distro }}-${{ matrix.arch }}
@@ -192,7 +191,6 @@ jobs:
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
       dry-run: false
-      gh-workflows-ref: main
   build-npm-packages:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
@@ -214,7 +212,6 @@ jobs:
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
       dry-run: false
-      gh-workflows-ref: ${{ github.sha }}
   build-java-packages:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
@@ -239,7 +236,6 @@ jobs:
       setup-java: true
       java-version: "17"
       dry-run: false
-      gh-workflows-ref: ${{ github.sha }}
   build-python-packages:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
@@ -263,7 +259,6 @@ jobs:
       setup-python: true
       python-version: "3.12"
       dry-run: false
-      gh-workflows-ref: ${{ github.sha }}
   # This job demonstrates custom packaging logic using standard GitHub Actions (actions/checkout, actions/download-artifact, actions/upload-artifact)
   # No reusable actions from shared-workflows are used here - this is custom packaging logic that could be done in the build step
   # In this case it is using fpm to generate debs and rpms and uploading them to be processed further.
@@ -325,7 +320,6 @@ jobs:
     uses: ./.github/workflows/reusable_sign-artifacts.yaml
     with:
       # gh-checkout-path defaults to 'shared-workflows'
-      gh-workflows-ref: ${{ github.sha }}
       gh-retention-days: 1
       gh-artifact-name: packaged-artifacts
     secrets:
@@ -341,7 +335,6 @@ jobs:
     needs: [sign-artifacts, extract-version]
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       # gh-checkout-path defaults to 'shared-workflows'
       jf-project: test
       jf-build-name: test-build
@@ -498,7 +491,6 @@ jobs:
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     if: github.event_name == 'workflow_dispatch'
     with:
-      gh-workflows-ref: ${{ github.sha }}
       # gh-checkout-path defaults to 'shared-workflows'
       jf-project: test
       jf-build-names: test-build:${{ github.run_id }}-${{ github.run_attempt }}

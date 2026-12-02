@@ -16,7 +16,7 @@ See [Slack notification docs](../../workflows/docs/notify-slack.md) for the full
 
 | Input              | Required | Default | Description                                    |
 | ------------------ | -------- | ------- | ---------------------------------------------- |
-| `payload-json-b64` | Yes      | —       | Base64-encoded `chat.postMessage` JSON payload |
+| `payload-json-b64` | Yes      | -       | Base64-encoded `chat.postMessage` JSON payload |
 | `dry-run`          | No       | `false` | Print payload to stdout without HTTP POST      |
 
 ## Outputs
@@ -25,16 +25,14 @@ None. Step **success** means the payload was dry-run printed or posted to Slack.
 
 ## Authentication
 
-This action does **not** accept a bot token input. Set `SLACK_BOT_TOKEN` via job or workflow `env:`.
-
-For reusable workflows in this repo, the token comes from the **shared-workflows** repository secret `SLACK_BOT_TOKEN`:
+This action does **not** accept a bot token input. Set `SLACK_BOT_TOKEN` in the step or job `env:`:
 
 ```yaml
 env:
   SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
 ```
 
-Repository admins must configure that secret before live posting works. Dry-run mode does not require a token.
+Dry-run mode does not require a token.
 
 ## Failure behavior
 
@@ -48,18 +46,13 @@ Repository admins must configure that secret before live posting works. Dry-run 
 
 ## Example usage
 
-### Direct action (after checkout)
+### Live post
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
-    with:
-      sparse-checkout: .github/actions/send-slack
-      sparse-checkout-cone-mode: false
-
   - name: Send Slack message
     if: steps.prep.outputs.payload-json-b64 != ''
-    uses: ./.github/actions/send-slack
+    uses: aerospike/shared-workflows/.github/actions/send-slack@<sha> # vX.Y.Z
     env:
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
     with:
@@ -69,7 +62,7 @@ steps:
 ### Dry-run (no token required)
 
 ```yaml
-- uses: aerospike/shared-workflows/.github/actions/send-slack@<sha>
+- uses: aerospike/shared-workflows/.github/actions/send-slack@<sha> # vX.Y.Z
   with:
     payload-json-b64: eyJjaGFubmVsIjoiQzEyMyIsInRleHQiOiJoZWxsbyJ9
     dry-run: true
