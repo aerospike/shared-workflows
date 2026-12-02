@@ -84,6 +84,8 @@ cmd_prepare() {
     if [[ $MULTI_POD_PER_HOST == false && $ALTERNATE_ACCESS != networkLoadBalancer ]]; then
         error "multi-pod-per-host false needs alternate-access networkLoadBalancer; configuredIP labels every node with one address"
     fi
+    [[ $CLUSTER_ENDPOINT_DNS == true || $CLUSTER_ENDPOINT_DNS == false ]] ||
+        error "cluster-endpoint-dns must be true or false (got: '$CLUSTER_ENDPOINT_DNS')"
     if [[ -z $password ]]; then
         password=$(openssl rand -hex 16)
     fi
@@ -123,18 +125,21 @@ prepare_node() {
 
     ENDPOINT_NODE=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')
     ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
-    corefile=$(kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' |
-        awk -v entry="${ip} ${ENDPOINT_HOSTNAME}" \
-            '{ print } /^\.:53 \{/ { print "    hosts {\n        " entry "\n        fallthrough\n    }" }')
-    [[ $corefile == *"${ip} ${ENDPOINT_HOSTNAME}"* ]] || error "Corefile has no '.:53 {' server block"
-    printf '%s\n' "$corefile" >"$WORK_DIR/Corefile"
-    kubectl -n kube-system create configmap coredns --from-file="Corefile=$WORK_DIR/Corefile" \
-        --dry-run=client -o yaml | kubectl apply -f -
-    kubectl -n kube-system rollout restart deploy/coredns
-    kubectl -n kube-system rollout status deploy/coredns --timeout=180s
+    if [[ $CLUSTER_ENDPOINT_DNS == true ]]; then
+        corefile=$(kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' |
+            awk -v entry="${ip} ${ENDPOINT_HOSTNAME}" \
+                '{ print } /^\.:53 \{/ { print "    hosts {\n        " entry "\n        fallthrough\n    }" }')
+        [[ $corefile == *"${ip} ${ENDPOINT_HOSTNAME}"* ]] || error "Corefile has no '.:53 {' server block"
+        printf '%s\n' "$corefile" >"$WORK_DIR/Corefile"
+        kubectl -n kube-system create configmap coredns --from-file="Corefile=$WORK_DIR/Corefile" \
+            --dry-run=client -o yaml | kubectl apply -f -
+        kubectl -n kube-system rollout restart deploy/coredns
+        kubectl -n kube-system rollout status deploy/coredns --timeout=180s
+        echo "CoreDNS resolves ${ENDPOINT_HOSTNAME} to ${ip}"
+    fi
 
     echo "${ip} ${ENDPOINT_HOSTNAME}" | sudo tee -a /etc/hosts >/dev/null
-    echo "CoreDNS and the runner resolve ${ENDPOINT_HOSTNAME} to ${ip}"
+    echo "The runner resolves ${ENDPOINT_HOSTNAME} to ${ip}"
 }
 
 # helm search, like helm install without --version, skips prereleases.
@@ -337,11 +342,7 @@ cmd_setup() {
     apply_pinned_defaults
     mkdir -p "$WORK_DIR"
     echo "::add-mask::${ADMIN_PASSWORD}"
-    if [[ $ALTERNATE_ACCESS == configuredIP ]]; then
-        run_group "Label the node and add the CoreDNS entry" prepare_node
-    else
-        run_group "Add the CoreDNS entry" prepare_node
-    fi
+    run_group "Prepare the node and the endpoint hostname" prepare_node
     run_group "Install cert-manager and AKO" install_ako
     run_group "Apply AerospikeCluster" deploy_cluster
     run_group "Install ingress-nginx and tcp-services" install_ingress

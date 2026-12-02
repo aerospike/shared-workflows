@@ -19,7 +19,9 @@ setup() {
     export KIND_NODE_IMAGE=kindest/node:v1.35.0
     export ALTERNATE_ACCESS=configuredIP
     export MULTI_POD_PER_HOST=true
+    export CLUSTER_ENDPOINT_DNS=true
     export CALLS="$TEST_TMPDIR/calls"
+    export HOSTS_FILE="$TEST_TMPDIR/hosts"
     export CRD_ENUM='["pod","hostInternal","hostExternal","configuredIP","customInterface"]'
     WORK_DIR="$TEST_TMPDIR/setup-kind-ako"
     MANIFEST="$WORK_DIR/aerospike-cluster.yaml"
@@ -45,7 +47,7 @@ esac
 EOF
     cat >"$TEST_TMPDIR/bin/sudo" <<'EOF'
 #!/usr/bin/env bash
-cat >/dev/null
+cat >>"$HOSTS_FILE"
 EOF
     chmod +x "$TEST_TMPDIR/bin/"*
 }
@@ -190,6 +192,13 @@ teardown() {
     [[ "$output" == *"multi-pod-per-host must be true or false"* ]]
 }
 
+@test "prepare rejects cluster-endpoint-dns other than true or false" {
+    CLUSTER_ENDPOINT_DNS=yes run "$ENTRYPOINT" prepare
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"cluster-endpoint-dns must be true or false"* ]]
+}
+
 @test "prepare rejects multi-pod-per-host false with configuredIP" {
     MULTI_POD_PER_HOST=false run "$ENTRYPOINT" prepare
 
@@ -275,6 +284,15 @@ teardown() {
     [ "$status" -eq 0 ]
     ! grep -q 'kubectl label' "$CALLS" || false
     grep -q '172.18.0.2 as-endpoint.test' "$WORK_DIR/Corefile"
+}
+
+@test "cluster-endpoint-dns false leaves CoreDNS alone and still adds the runner hosts entry" {
+    CLUSTER_ENDPOINT_DNS=false run_function 'prepare_node'
+
+    [ "$status" -eq 0 ]
+    ! grep -q 'coredns' "$CALLS" || false
+    [ ! -e "$WORK_DIR/Corefile" ]
+    grep -qx '172.18.0.2 as-endpoint.test' "$HOSTS_FILE"
 }
 
 @test "configuredIP renders the base values with the AKO chart version" {

@@ -1,6 +1,6 @@
 # Setup kind and AKO
 
-GitHub Action that builds the L3 discovery cluster: a kind cluster, the Aerospike Kubernetes Operator (AKO) version you choose, an `AerospikeCluster` with `configuredIP` or `networkLoadBalancer` alternate access and one or many pods per node, ingress-nginx TCP services, and the CoreDNS entry that lets the server resolve the shared endpoint hostname.
+GitHub Action that builds the L3 discovery cluster: a kind cluster, the Aerospike Kubernetes Operator (AKO) version you choose, an `AerospikeCluster` with `configuredIP` or `networkLoadBalancer` alternate access and one or many pods per node, ingress-nginx TCP services, and, when `cluster-endpoint-dns` is `true`, the CoreDNS entry that lets the server resolve the shared endpoint hostname.
 
 The client process runs on the runner and dials the kind node's IP directly. The action points the endpoint hostname at that IP in the runner's `/etc/hosts`.
 
@@ -27,12 +27,14 @@ runner (client JVM)
   <node IP>:<nodePort> -> Service nodePort
 
 kind node
-  CoreDNS: as-endpoint.test -> node InternalIP
+  CoreDNS: as-endpoint.test -> node InternalIP (when cluster-endpoint-dns is true)
   node label aerospike.com/configured-alternate-access-address=as-endpoint.test
   AerospikeCluster size 1, alternateAccess: configuredIP, multiPodPerHost: true
 ```
 
-Inside the cluster the hostname resolves to the node IP, which is enough for the server to start. AKO writes a DNS name into `alternate-access-address` from that label; that path is unsupported and works because nothing rejects it yet. On the runner the same name resolves to the same node IP.
+By default the hostname resolves to the node IP inside the cluster, which is enough for the server to start. AKO writes a DNS name into `alternate-access-address` from that label; that path is unsupported and works because nothing rejects it yet. On the runner the same name resolves to the same node IP.
+
+A server that resolves its `access-address` hostnames at startup exits when it cannot, which is why the CoreDNS entry exists. Server 8.2.1 and later advertise the hostnames as written, without resolving them. With a `server-image` on 8.2.1 or later, set `cluster-endpoint-dns: false`; only the runner then resolves the name.
 
 By default the kind cluster is one control-plane node with the control-plane taint removed, so every pod lands on the one node the runner dials. The Aerospike cluster starts at one server. Testing Strategy §7 budgets L3 at 3–5 minutes including kind spin-up, and the scale tests grow the cluster after this action returns. Raise `cluster-size` when a caller needs the extra pods up front. Each added pod gets the next ingress port (`9001`, `9002`, …).
 
@@ -51,6 +53,7 @@ By default the kind cluster is one control-plane node with the control-plane tai
 | `cluster-size`          | `1`                                             | Initial Aerospike servers. Maximum 8                                                                                                                            |
 | `enable-tls`            | `false`                                         | Also serve TLS. See [TLS](#tls)                                                                                                                                 |
 | `server-image`          | `aerospike/aerospike-server-enterprise:8.1.2.5` | Server image, `repository:tag`                                                                                                                                  |
+| `cluster-endpoint-dns`  | `true`                                          | `false` skips the CoreDNS entry. Only for a `server-image` on server 8.2.1 or later                                                                             |
 
 The default `ako-version` and `ako-helm-repo` are pinned in `deps/Chart.yaml` to the release and repository the [AKO install docs](https://aerospike.com/docs/kubernetes/install/helm/) use. Dependabot opens a pull request when AKO publishes a new release, the example workflow tests it on that pull request, and callers get it in the next release of this action. `ako-version: latest` resolves to the newest release in `ako-helm-repo` at run time, so a caller gets a new AKO without waiting for a release of this action; this repository does not test `latest`. A caller can run `latest` in a scheduled job to see a new AKO before the pin moves. Every run prints `AKO chart version: <version>` in the install log. To get the cluster earlier releases of this action built, pass `ako-version: 4.5.0`.
 
@@ -79,7 +82,7 @@ With `alternate-access: configuredIP`, the action labels every node `aerospike.c
 
 With `alternate-access: networkLoadBalancer`, the action labels no node. It sets `alternateAccess: networkLoadBalancer` and `loadBalancerAlternateAccessAddress: as-endpoint.test` in the `AerospikeCluster`, and with `enable-tls: true` also `tlsAlternateAccess: networkLoadBalancer` and `loadBalancerTLSAlternateAccessAddress: as-endpoint.test`. AKO gives every pod its own NodePort Service and sets no `hostPort`. Right after installing AKO the action reads the `alternateAccess` enum in the installed `AerospikeCluster` CRD and fails before applying the cluster if it does not list `networkLoadBalancer`. Released AKO up to 4.7.0 does not list it.
 
-With `multi-pod-per-host: false` the `AerospikeCluster` sets `multiPodPerHost: false` and the kind cluster has one control-plane node and `cluster-size + 1` workers, so a caller can scale up by one or reschedule a pod. The CoreDNS entry and `/etc/hosts` still point the endpoint hostname at the first node's InternalIP, the way an NLB address fronts every node. AKO creates each pod Service with `externalTrafficPolicy: Local`, which answers only on the pod's own node, so once the cluster is up the action patches those Services to `Cluster` and pins the ingress-nginx controller to that first node. A pod added by scaling after the action returns gets a new `Local` Service; patch it the same way before dialing its NodePort through the endpoint hostname. `configuredIP` is rejected with `multi-pod-per-host: false`.
+With `multi-pod-per-host: false` the `AerospikeCluster` sets `multiPodPerHost: false` and the kind cluster has one control-plane node and `cluster-size + 1` workers, so a caller can scale up by one or reschedule a pod. CoreDNS (unless skipped) and `/etc/hosts` still point the endpoint hostname at the first node's InternalIP, the way an NLB address fronts every node. AKO creates each pod Service with `externalTrafficPolicy: Local`, which answers only on the pod's own node, so once the cluster is up the action patches those Services to `Cluster` and pins the ingress-nginx controller to that first node. A pod added by scaling after the action returns gets a new `Local` Service; patch it the same way before dialing its NodePort through the endpoint hostname. `configuredIP` is rejected with `multi-pod-per-host: false`.
 
 ## TLS
 
