@@ -44,7 +44,10 @@ jobs:
       setup-java: true
       java-version: "21"
       java-distribution: temurin
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }} # Required
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }} # Required
+      gpg-key-pass: ${{ secrets.GPG_PASS }} # Required
 ```
 
 ## Supported artifact types

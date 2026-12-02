@@ -72,6 +72,8 @@ When you use `reusable_deploy-artifacts.yaml` followed by `reusable_create-relea
 
 **Permissions:** caller workflows need `contents: read` and `id-token: write`.
 
+**Concurrency:** add a `concurrency` block so a new push to a pull request cancels the superseded run. See [Concurrency and path filters](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/CICD-standard.md#concurrency-and-path-filters) for the group expression and the path-filter caveat for required checks.
+
 ### Key concepts
 
 **Build IDs.** The `jf-build-id` ties build-info together across stages. Use `${{ github.run_id }}-${{ github.run_attempt }}` as the base. Each build job adds a unique suffix; the deploy job uses the base without the suffix.
@@ -118,6 +120,10 @@ sign:
   uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
+  secrets:
+    gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+    gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+    gpg-key-pass: ${{ secrets.GPG_PASS }}
   secrets: inherit
 ```
 
@@ -146,6 +152,10 @@ sign:
   uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
+  secrets:
+    gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+    gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+    gpg-key-pass: ${{ secrets.GPG_PASS }}
   secrets: inherit
 ```
 

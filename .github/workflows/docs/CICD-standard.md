@@ -47,6 +47,20 @@ permissions:
 
 Deploy can upload optional Maven bundle metadata (`.maven-bundle-metadata.json`) for release-bundle annotation, and `reusable_create-release-bundle.yaml` downloads it.
 
+## Concurrency and path filters
+
+Every call runs the full build, sign, and deploy sequence. Add a `concurrency` block to the caller workflow so a new push to a pull request cancels the run it replaces:
+
+```yaml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+```
+
+Pull request runs share one group per pull request. Push, tag, and `workflow_dispatch` runs each get their own group from `github.run_id`. Do not group every event by `github.ref`: by default a concurrency group holds at most one pending run and cancels the older one when another is queued, so commits pushed to `main` while a run is in progress would not be built or deployed. See [Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+
+`paths-ignore` on the `pull_request` trigger skips runs for changes that cannot affect the artifacts, such as documentation. If the workflow is a required status check, a run skipped by a path filter leaves the check pending and blocks the merge ([workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onpushpull_requestpull_request_targetpathspaths-ignore)). For a required workflow, decide in a first job whether relevant paths changed, run the pipeline job only when they did, and make an `if: always()` result job the required check. [test_artifacts-cicd.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/test_artifacts-cicd.yaml) uses this pattern.
+
 ## Standard Workflows for your project
 
 - `reusable_artifacts-cicd.yaml`: **Artifacts pipeline** (build → sign → deploy). [README](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/artifacts-cicd/README.md)
@@ -95,13 +109,22 @@ jobs:
       # Dotnet setup (optional):
       setup-dotnet: true
       dotnet-version: "8.0" # Default: 8.0
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+      gpg-key-pass: ${{ secrets.GPG_PASS }}
+
+      # SSL.com eSigner, only when the build produces .nupkg files:
+      # es-username: ${{ secrets.ES_USERNAME }}
+      # es-password: ${{ secrets.ES_PASSWORD }}
+      # credential_id: ${{ secrets.CREDENTIAL_ID }}
+      # es-totp_secret: ${{ secrets.ES_TOTP_SECRET }}
 ```
 
 Notes:
 
 - `reusable_artifacts-cicd.yaml` generates a unique parent `jf-build-id` internally (`GITHUB_RUN_ID-GITHUB_RUN_ATTEMPT`) and uses a distinct metadata build-id (`{jf-build-id}-buildinfo`) for the build-info produced during the build.
-- Signing is always enabled; provide the required signing secrets (GPG, plus SSL.com secrets if `.nupkg` files or Windows executables are present). Using `secrets: inherit` is simplest.
+- Signing is always enabled. Pass the GPG secrets, plus the SSL.com eSigner secrets when the build produces `.nupkg` files, and the Apple or Windows signing secrets when those stages are enabled (see below). Pass each secret by name instead of using `secrets: inherit`, so the call site lists every credential the pipeline receives.
 - All artifacts get `version` and `package_name` target-props automatically. DEB/RPM also get distribution and architecture. Use `build-type` and `internal` for additional categorization.
 - **Mac signing** is optional. Set `sign-mac: true` and provide `mac-signing-identity` plus the Apple secrets to enable Apple code signing, package signing (productsign), and notarization for `.pkg`, `.dmg`, and Mach-O binaries. Mac signing runs before GPG signing in the pipeline. See [sign-mac-artifacts README](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/sign-mac-artifacts/README.md) for secret setup.
 - **Windows signing** is optional. Set `sign-windows: true` and provide the SSL.com eSigner secrets to enable Authenticode signing of `.exe`, `.msi`, and `.msix` files. Windows signing runs after Mac signing and before GPG signing. See [sign-win-artifacts README](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/sign-win-artifacts/README.md) for secret setup.
@@ -138,7 +161,16 @@ jobs:
       mac-artifact-glob: "*.pkg" # Only sign .pkg files; other artifacts pass through
       mac-notarize: true # Default: true
       mac-runs-on: macos-15 # Default: macos-15
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+      gpg-key-pass: ${{ secrets.GPG_PASS }}
+      apple-application-cert: ${{ secrets.APPLE_APPLICATION_CERT }}
+      apple-id: ${{ secrets.APPLE_ID }}
+      apple-installer-cert: ${{ secrets.APPLE_INSTALLER_CERT }}
+      apple-cert-password: ${{ secrets.APPLE_CERT_PASSWORD }}
+      apple-notarization-password: ${{ secrets.APPLE_NOTARIZATION_PASSWORD }}
+      apple-team-id: ${{ secrets.APPLE_TEAM_ID }}
 ```
 
 The pipeline runs platform signing before GPG signing: `collect -> sign-mac -> sign-windows -> sign (GPG) -> deploy`. Apple and Authenticode signing modify files in place, while GPG creates detached `.asc` signatures. Running Mac and Windows signing first ensures the GPG signatures match the final file contents.
@@ -167,7 +199,14 @@ jobs:
       win-artifact-glob: "*.exe,*.msi,*.msix" # Default: **/*
       win-signing-identity: "My Product Inc." # Optional display name for installers
       win-runs-on: windows-2025 # Default: windows-2025
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+      gpg-key-pass: ${{ secrets.GPG_PASS }}
+      es_ov_username: ${{ secrets.ES_OV_USERNAME }}
+      es_ov_password: ${{ secrets.ES_OV_PASSWORD }}
+      es_ov_credential_id: ${{ secrets.ES_OV_CREDENTIAL_ID }}
+      es_ov_totp_secret: ${{ secrets.ES_OV_TOTP_SECRET }}
 ```
 
 Windows signing runs after Mac signing and before GPG signing (`collect -> sign-mac -> sign-windows -> sign -> deploy`), so the signed executables flow through to deploy and any later GPG `.asc` signatures match the signed bytes. Signing uses SSL.com CodeSignTool with an OV certificate.
@@ -243,7 +282,10 @@ jobs:
           {"runs-on":"ubuntu-22.04","distro":"jammy","arch":"x86_64"},
           {"runs-on":"ubuntu-22.04","distro":"noble","arch":"x86_64"}
         ]}
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+      gpg-key-pass: ${{ secrets.GPG_PASS }}
 ```
 
 #### Dotnet matrix entry example
@@ -321,7 +363,10 @@ jobs:
         cp go.mod *.go "$TMP/$MODULE@v$VERSION/"
         (cd "$TMP" && zip -qr "$OLDPWD/dist/hello-v$VERSION.zip" .)
         rm -rf "$TMP"
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+      gpg-key-pass: ${{ secrets.GPG_PASS }}
 ```
 
 #### Helm chart example
@@ -347,7 +392,10 @@ jobs:
           -d dist
       setup-helm: true
       # helm-version: "v3.16.4" # optional, defaults to latest
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+      gpg-key-pass: ${{ secrets.GPG_PASS }}
 ```
 
 `setup-helm: true` installs the Helm CLI via [azure/setup-helm](https://github.com/Azure/setup-helm) (SHA-pinned in the orchestrator) before the build script runs. The version defaults to `latest`; pin with `helm-version`. Matrix entries can set `setup-helm` and `helm-version` per build, mirroring the `setup-python`/`setup-java` pattern.

@@ -494,7 +494,13 @@ jobs:
       notarize: ${{ inputs.mac-notarize }}
       artifact-glob: ${{ inputs.mac-artifact-glob }}
       dry-run: ${{ inputs.dry-run }}
-    secrets: inherit
+    secrets:
+      apple-application-cert: ${{ secrets.apple-application-cert }}
+      apple-id: ${{ secrets.apple-id }}
+      apple-installer-cert: ${{ secrets.apple-installer-cert }}
+      apple-cert-password: ${{ secrets.apple-cert-password }}
+      apple-notarization-password: ${{ secrets.apple-notarization-password }}
+      apple-team-id: ${{ secrets.apple-team-id }}
 
   sign-windows:
     if: inputs.sign-windows && always() && !cancelled() && needs.collect-matrix-artifacts.result == 'success' && needs.sign-mac.result != 'failure'
@@ -525,7 +531,14 @@ jobs:
       gh-unsigned-artifacts: build-artifacts
       nuget-environment: ${{ inputs.nuget-environment }}
       runs-on: ${{ inputs.runs-on }}
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.gpg-private-key }}
+      gpg-public-key: ${{ secrets.gpg-public-key }}
+      gpg-key-pass: ${{ secrets.gpg-key-pass }}
+      es-username: ${{ secrets.es-username }}
+      es-password: ${{ secrets.es-password }}
+      credential_id: ${{ secrets.credential_id }}
+      es-totp_secret: ${{ secrets.es-totp_secret }}
 
   deploy-signed:
     needs: [resolve, sign]
