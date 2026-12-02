@@ -84,8 +84,8 @@ cmd_prepare() {
     if [[ $MULTI_POD_PER_HOST == false && $ALTERNATE_ACCESS != networkLoadBalancer ]]; then
         error "multi-pod-per-host false needs alternate-access networkLoadBalancer; configuredIP labels every node with one address"
     fi
-    [[ $SKIP_COREDNS_ENTRY == true || $SKIP_COREDNS_ENTRY == false ]] ||
-        error "skip-coredns-entry must be true or false (got: '$SKIP_COREDNS_ENTRY')"
+    [[ $CLUSTER_ENDPOINT_DNS == true || $CLUSTER_ENDPOINT_DNS == false ]] ||
+        error "cluster-endpoint-dns must be true or false (got: '$CLUSTER_ENDPOINT_DNS')"
     if [[ -z $password ]]; then
         password=$(openssl rand -hex 16)
     fi
@@ -125,7 +125,7 @@ prepare_node() {
 
     ENDPOINT_NODE=$(kubectl get nodes -o jsonpath='{.items[0].metadata.name}')
     ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
-    if [[ $SKIP_COREDNS_ENTRY == false ]]; then
+    if [[ $CLUSTER_ENDPOINT_DNS == true ]]; then
         corefile=$(kubectl -n kube-system get cm coredns -o jsonpath='{.data.Corefile}' |
             awk -v entry="${ip} ${ENDPOINT_HOSTNAME}" \
                 '{ print } /^\.:53 \{/ { print "    hosts {\n        " entry "\n        fallthrough\n    }" }')
