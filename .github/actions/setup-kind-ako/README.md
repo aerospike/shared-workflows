@@ -52,7 +52,7 @@ By default the kind cluster is one control-plane node with the control-plane tai
 | `multi-pod-per-host`    | `true`                                          | `false` runs one pod per kind node. Needs `networkLoadBalancer`                                                                                                 |
 | `cluster-size`          | `1`                                             | Initial Aerospike servers. Maximum 8                                                                                                                            |
 | `enable-tls`            | `false`                                         | Also serve TLS. See [TLS](#tls)                                                                                                                                 |
-| `server-image`          | `aerospike/aerospike-server-enterprise:8.1.2.5` | Server image, `repository:tag`                                                                                                                                  |
+| `server-image`          | `aerospike/aerospike-server-enterprise:8.1.2.5` | Server image, `repository:tag`. See [Private registries](#private-registries)                                                                                   |
 | `skip-coredns-entry`    | `false`                                         | `true` skips the CoreDNS entry. Only for a `server-image` that includes SERVER-1839                                                                             |
 
 The default `ako-version` and `ako-helm-repo` are pinned in `deps/Chart.yaml` to the release and repository the [AKO install docs](https://aerospike.com/docs/kubernetes/install/helm/) use. Dependabot opens a pull request when AKO publishes a new release, the example workflow tests it on that pull request, and callers get it in the next release of this action. `ako-version: latest` resolves to the newest release in `ako-helm-repo` at run time, so a caller gets a new AKO without waiting for a release of this action; this repository does not test `latest`. A caller can run `latest` in a scheduled job to see a new AKO before the pin moves. Every run prints `AKO chart version: <version>` in the install log. To get the cluster earlier releases of this action built, pass `ako-version: 4.5.0`.
@@ -87,6 +87,39 @@ With `multi-pod-per-host: false` the `AerospikeCluster` sets `multiPodPerHost: f
 ## TLS
 
 With `enable-tls: true`, the action generates a CA and a server certificate whose only SAN is the dNSName `aerospike-tls`, adds them to `aerospike-secret` with the server key, and layers `templates/aerospike-cluster-tls-values.yaml` over the cluster values. Every pod serves TLS on `tls-port` 4333 with that tls-name, and `tlsAlternateAccess` matches `alternateAccess`, so each pod advertises the endpoint hostname with its own Service NodePort for 4333. The certificate does not name the endpoint hostname, so a client must validate each node against the tls-name the cluster advertises. The CA key and the server key file are deleted once the secret holds them. Client certificates are not required.
+
+## Private registries
+
+To pull a private `server-image`, log in to its registry before this action. If the runner's Docker config has an inline login for the registry in `server-image`, the action copies that login, and no other, into the `server-image-pull` secret in the `aerospike` namespace and sets `podSpec.imagePullSecrets` on the `AerospikeCluster`. An image with no registry host is looked up under Docker Hub, `https://index.docker.io/v1/`. With no login for that registry, the pull is anonymous.
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+
+steps:
+  - name: Install JFrog CLI
+    id: jf
+    uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
+    env:
+      JF_URL: <jfrog-url>
+    with:
+      oidc-provider-name: <oidc-provider-name>
+
+  - name: Docker login
+    uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+    with:
+      registry: <registry-host>
+      username: ${{ steps.jf.outputs.oidc-user }}
+      password: ${{ steps.jf.outputs.oidc-token }}
+
+  - uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@<sha> # vX.Y.Z
+    with:
+      features-content: ${{ secrets.AEROSPIKE_FEATURE_KEY }}
+      server-image: <registry-host>/<repository>/aerospike-server-enterprise:<tag>
+```
+
+Use the same registry host in the login and in `server-image`. Only the server pods use the secret; AKO, cert-manager, and ingress-nginx pull their images without it. A short-lived token such as a JFrog OIDC token stops working when it expires, and a pod scheduled after that cannot pull. A login held by a credential helper instead of inline in the Docker config fails the `prepare` step, because the action copies only inline credentials.
 
 ## Tests
 

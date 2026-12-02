@@ -35,6 +35,7 @@ ALTERNATE_ACCESS_LABEL="aerospike.com/configured-alternate-access-address"
 VERSION_PATTERN='[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'
 RESOLVED_AKO_VERSION=""
 ENDPOINT_NODE=""
+PULL_SECRET=""
 
 error() {
     echo "Error: ${1-}" >&2
@@ -57,6 +58,20 @@ apply_pinned_defaults() {
     AKO_HELM_REPO=${AKO_HELM_REPO:-$(yq "$ako | .repository" "$PINNED_CHARTS")}
 }
 
+server_image_login() {
+    local config="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+    local host=${SERVER_IMAGE%%/*}
+    local key=https://index.docker.io/v1/
+    if [[ $SERVER_IMAGE == */* && ($host == *[.:]* || $host == localhost) ]]; then
+        key=$host
+    fi
+    [[ -f $config ]] || return 0
+    jq -e --arg key "$key" '.auths[$key]' "$config" >/dev/null 2>&1 || return 0
+    jq -e --arg key "$key" '(.auths[$key].auth // "") | length > 0' "$config" >/dev/null ||
+        error "the ${key} login in ${config} has no inline credentials; a credential helper may hold them, and this action copies only inline credentials"
+    jq -c --arg key "$key" '{auths: {($key): .auths[$key]}}' "$config"
+}
+
 cmd_prepare() {
     local password=${ADMIN_PASSWORD-}
     apply_pinned_defaults
@@ -64,6 +79,7 @@ cmd_prepare() {
     [[ $CLUSTER_SIZE =~ ^[1-8]$ ]] || error "cluster-size must be 1-8 (got: '$CLUSTER_SIZE')"
     [[ $SERVER_IMAGE =~ ^[A-Za-z0-9._:/-]+:[A-Za-z0-9._-]+$ ]] ||
         error "server-image must be repository:tag (got: '$SERVER_IMAGE')"
+    server_image_login >/dev/null
     [[ $ENABLE_TLS == true || $ENABLE_TLS == false ]] ||
         error "enable-tls must be true or false (got: '$ENABLE_TLS')"
     [[ $AKO_VERSION == latest || $AKO_VERSION =~ ^${VERSION_PATTERN}$ ]] ||
@@ -205,6 +221,9 @@ render_cluster_manifest() {
     if [[ $MULTI_POD_PER_HOST == false ]]; then
         values+=(--set podSpec.multiPodPerHost=false)
     fi
+    if [[ -n $PULL_SECRET ]]; then
+        values+=(--set "podSpec.imagePullSecrets[0].name=${PULL_SECRET}")
+    fi
     helm template "$CLUSTER_NAME" aerospike/aerospike-cluster \
         --namespace "$CLUSTER_NAMESPACE" \
         --version "${CLUSTER_CHART_VERSION:-$RESOLVED_AKO_VERSION}" \
@@ -253,6 +272,16 @@ generate_tls() {
     openssl x509 -in "$dir/server.crt" -noout -subject -ext subjectAltName
 }
 
+create_pull_secret() {
+    local login
+    login=$(server_image_login)
+    [[ -n $login ]] || return 0
+    PULL_SECRET=server-image-pull
+    kubectl -n "$CLUSTER_NAMESPACE" create secret generic "$PULL_SECRET" \
+        --type=kubernetes.io/dockerconfigjson --from-file=.dockerconfigjson=/dev/stdin \
+        --dry-run=client -o yaml <<<"$login" | kubectl apply -f -
+}
+
 deploy_cluster() {
     local -a files=()
     printf '%s' "$FEATURES_CONTENT" >"$WORK_DIR/features.conf"
@@ -269,6 +298,7 @@ deploy_cluster() {
     kubectl -n "$CLUSTER_NAMESPACE" create secret generic auth-secret \
         --from-literal="password=${ADMIN_PASSWORD}" \
         --dry-run=client -o yaml | kubectl apply -f -
+    create_pull_secret
     render_cluster_manifest
     wait_for_webhook
     kubectl apply -f "$WORK_DIR/aerospike-cluster.yaml"

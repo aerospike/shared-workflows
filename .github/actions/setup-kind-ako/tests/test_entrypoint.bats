@@ -22,10 +22,12 @@ setup() {
     export SKIP_COREDNS_ENTRY=false
     export CALLS="$TEST_TMPDIR/calls"
     export HOSTS_FILE="$TEST_TMPDIR/hosts"
+    export SECRET_FILE="$TEST_TMPDIR/secret"
+    export DOCKER_CONFIG="$TEST_TMPDIR/docker"
     export CRD_ENUM='["pod","hostInternal","hostExternal","configuredIP","customInterface"]'
     WORK_DIR="$TEST_TMPDIR/setup-kind-ako"
     MANIFEST="$WORK_DIR/aerospike-cluster.yaml"
-    mkdir -p "$WORK_DIR" "$TEST_TMPDIR/bin"
+    mkdir -p "$WORK_DIR" "$DOCKER_CONFIG" "$TEST_TMPDIR/bin"
     export PATH="$TEST_TMPDIR/bin:$PATH"
 
     cat >"$TEST_TMPDIR/bin/helm" <<'EOF'
@@ -41,6 +43,7 @@ EOF
 echo "kubectl $*" >>"$CALLS"
 case "$*" in
 *"get crd"*) printf '%s' "$CRD_ENUM" ;;
+*"create secret"*) cat >"$SECRET_FILE" ;;
 *"get cm coredns"*) printf '.:53 {\n    errors\n}\n' ;;
 *"get nodes"*) printf '172.18.0.2' ;;
 esac
@@ -55,6 +58,12 @@ EOF
 # Runs one entrypoint.sh function after the given shell statements.
 run_function() {
     run bash -c "source '$ENTRYPOINT'; $1"
+}
+
+# Writes a Docker config with one inline login per registry key given.
+write_docker_config() {
+    jq -n '{auths: ($ARGS.positional | map({key: ., value: {auth: "dTpw"}}) | from_entries)}' \
+        --args "$@" >"$DOCKER_CONFIG/config.json"
 }
 
 teardown() {
@@ -199,6 +208,14 @@ teardown() {
     [[ "$output" == *"skip-coredns-entry must be true or false"* ]]
 }
 
+@test "prepare rejects a server-image login that has no inline credentials" {
+    echo '{"auths":{"artifact.aerospike.io":{}}}' >"$DOCKER_CONFIG/config.json"
+    SERVER_IMAGE=artifact.aerospike.io/db/aerospike-server-enterprise:8.2.1.0 run "$ENTRYPOINT" prepare
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"has no inline credentials"* ]]
+}
+
 @test "prepare rejects multi-pod-per-host false with configuredIP" {
     MULTI_POD_PER_HOST=false run "$ENTRYPOINT" prepare
 
@@ -293,6 +310,42 @@ teardown() {
     ! grep -q 'coredns' "$CALLS" || false
     [ ! -e "$WORK_DIR/Corefile" ]
     grep -qx '172.18.0.2 as-endpoint.test' "$HOSTS_FILE"
+}
+
+@test "the pull secret holds only the login for the registry that hosts server-image" {
+    write_docker_config https://index.docker.io/v1/ localhost:5000 artifact.aerospike.io other.example.com
+    local -a cases=(
+        "aerospike/aerospike-server-enterprise:8.1.2.5 https://index.docker.io/v1/"
+        "localhost:5000/aerospike-server-enterprise:8.2.1.0 localhost:5000"
+        "artifact.aerospike.io/db/aerospike-server-enterprise:8.2.1.0 artifact.aerospike.io"
+    )
+    local entry
+    for entry in "${cases[@]}"; do
+        SERVER_IMAGE=${entry% *} run_function 'create_pull_secret'
+
+        [ "$status" -eq 0 ]
+        [ "$(jq -c '.auths | keys' "$SECRET_FILE")" = "[\"${entry#* }\"]" ]
+    done
+}
+
+@test "a login for the server-image registry creates the pull secret and sets imagePullSecrets" {
+    write_docker_config artifact.aerospike.io
+    SERVER_IMAGE=artifact.aerospike.io/db/aerospike-server-enterprise:8.2.1.0 \
+        run_function 'RESOLVED_AKO_VERSION=4.5.0; create_pull_secret; render_cluster_manifest'
+
+    [ "$status" -eq 0 ]
+    grep -q 'create secret generic server-image-pull --type=kubernetes.io/dockerconfigjson' "$CALLS"
+    grep -Fqx 'podSpec.imagePullSecrets[0].name=server-image-pull' "$MANIFEST"
+}
+
+@test "no login for the server-image registry creates no pull secret and sets no imagePullSecrets" {
+    write_docker_config other.example.com
+    SERVER_IMAGE=artifact.aerospike.io/db/aerospike-server-enterprise:8.2.1.0 \
+        run_function 'RESOLVED_AKO_VERSION=4.5.0; create_pull_secret; render_cluster_manifest'
+
+    [ "$status" -eq 0 ]
+    ! grep -q 'create secret' "$CALLS" || false
+    ! grep -q 'imagePullSecrets' "$MANIFEST" || false
 }
 
 @test "configuredIP renders the base values with the AKO chart version" {

@@ -66,7 +66,9 @@ inputs:
     required: false
     default: "true"
   server-image:
-    description: Aerospike server image used by the AerospikeCluster, as repository:tag
+    description: >
+      Aerospike server image used by the AerospikeCluster, as repository:tag.
+      To pull from a private registry, log in to it before this action.
     required: false
     default: aerospike/aerospike-server-enterprise:8.1.2.5
   skip-coredns-entry:
