@@ -71,7 +71,6 @@ jobs:
       jf-project: test
       jf-build-name: cicd-test
       version: 1.0.0-test
-      gh-workflows-ref: ${{ github.ref }}
       gh-artifact-directory: packaged
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing

@@ -2,7 +2,7 @@
 
 > **Note:** This workflow is used internally by [`reusable_artifacts-cicd.yaml`](../artifacts-cicd/README.md). Most consumers should use the orchestrator rather than calling this directly.
 
-This is a reusable GitHub Actions workflow that signs binary artifacts using GPG. It supports `.deb`, `.rpm`, `.nupkg` (NuGet via SSL.com), Helm charts, and other file types passed via a glob pattern. It produces:
+This reusable workflow signs every file in the `gh-unsigned-artifacts` artifact: GPG for `.deb`, `.rpm`, Helm charts and other files, SSL.com eSigner for `.nupkg`. It produces:
 
 - GPG detached signature (`.asc`) for generic files that pass through the GPG stage (e.g. `.jar`, Gradle `.module` metadata, `.zip`, plain tarballs)
 - Native signing for `.deb` and `.rpm` using `gpg` and `rpm --addsign`
@@ -10,8 +10,8 @@ This is a reusable GitHub Actions workflow that signs binary artifacts using GPG
 
 **Not** GPG-signed here (same pattern as NuGet, which is moved out before GPG):
 
-- **`.nupkg`** — handled only by SSL.com eSigner in this workflow
-- **`.exe`, `.msi`, `.msix`** — reserved for **Windows Authenticode** (e.g. `reusable_sign-win-artifacts` in the orchestrator), which uses SSL.com secrets **`ES_OV_USERNAME`**, **`ES_OV_PASSWORD`**, **`ES_OV_CREDENTIAL_ID`**, and **`ES_OV_TOTP_SECRET`** (see [`sign-win-artifacts/README.md`](../sign-win-artifacts/README.md)). They are moved aside before GPG and copied back into the signed artifact tree afterward so deploy still sees the same paths. Optional existing `*.asc` sidecars next to those files move with them.
+- **`.nupkg`**: handled only by SSL.com eSigner in this workflow
+- **`.exe`, `.msi`, `.msix`**: reserved for **Windows Authenticode** (e.g. `reusable_sign-win-artifacts` in the orchestrator), which uses SSL.com secrets **`ES_OV_USERNAME`**, **`ES_OV_PASSWORD`**, **`ES_OV_CREDENTIAL_ID`**, and **`ES_OV_TOTP_SECRET`** (see [`sign-win-artifacts/README.md`](../sign-win-artifacts/README.md)). They are moved aside before GPG and copied back into the signed artifact tree afterward so deploy still sees the same paths. Optional existing `*.asc` sidecars next to those files move with them.
 
 ---
 
@@ -23,7 +23,7 @@ This is a reusable GitHub Actions workflow that signs binary artifacts using GPG
 | `gh-artifact-name`      | `string` | No       | Name for the uploaded signed artifacts. Default: `signed-artifacts`                     |
 | `gh-retention-days`     | `number` | No       | Number of days to retain the signed artifacts. Default: `1`                             |
 | `gh-checkout-path`      | `string` | No       | Directory to checkout the shared-workflows repository into. Default: `shared-workflows` |
-| `gh-workflows-ref`      | `string` | Yes      | Git ref for shared-workflows (**should match your `uses:` version**)                    |
+| `gh-workflows-ref`      | `string` | No       | Deprecated and ignored. Will be removed in a future release.                            |
 | `runs-on`               | `string` | No       | The runner to use. Default: `ubuntu-22.04`                                              |
 | `nuget-environment`     | `string` | No       | SSL.com environment name for NuGet signing. Default: `PROD`                             |
 
@@ -51,19 +51,18 @@ Notes:
 
 ## Example Usage
 
-**Note**: The example below shows the pattern for external consumers using tagged versions. Internal workflows in this repository use relative paths (e.g., `uses: ./.github/workflows/reusable_sign-artifacts.yaml`) for development and testing.
+**Note**: The example pins an external caller to a commit SHA with a semver comment. Workflows in this repository use a relative path (`uses: ./.github/workflows/reusable_sign-artifacts.yaml`).
 
 From another workflow:
 
 ```yaml
 jobs:
   sign:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@<sha> # vX.Y.Z
     with:
       gh-unsigned-artifacts: test-fixtures
       gh-artifact-name: signed-artifacts # optional, defaults to signed-artifacts
       gh-retention-days: 7 # optional, defaults to 1
-      gh-workflows-ref: v3.2.0 # Should match the version in your 'uses:' line
     secrets:
       gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
       gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
@@ -75,16 +74,8 @@ jobs:
       es-totp_secret: ${{ secrets.ES_TOTP_SECRET }}
 ```
 
-## Required: gh-workflows-ref
-
-The `gh-workflows-ref` input is **required** and must match the version in your `uses:` line. See [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md) for details.
-
 ## Outputs
 
 | Name               | Description                                          |
 | ------------------ | ---------------------------------------------------- |
 | `gh-artifact-name` | The name of the uploaded signed artifacts (artifact) |
-
-Artifacts layout:
-
-- Signed outputs are uploaded under the artifact name provided by `gh-artifact-name`.

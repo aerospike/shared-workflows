@@ -56,14 +56,14 @@ The orchestrated path is lower-maintenance for new consumers; use the composable
 
 Two consumer paths, as with the artifact pipelines:
 
-- **Reusable workflow** (`reusable_notify-slack.yaml`): lowest wiring for callers; no Slack secret passed from consumer repos.
+- **Reusable workflow** (`reusable_notify-slack.yaml`): lowest wiring for callers; callers pass the bot token as the `slack-bot-token` secret.
 - **Composable actions** (`notify-slack` → `send-slack`): use when you need custom steps between build and send, or a non-standard job layout.
 
 Architecture: `notify-slack` → `prep_blockkit.py` + `templates/container.json` → `send-slack` → Slack API.
 
 Message types: `info`, `fail`, `success`, `blocked`, `warning`. Per-type icon/collapsible styling is configured in `MESSAGE_TYPE_CONFIG` inside `prep_blockkit.py`; callers supply detail via the `child-blocks` JSON input.
 
-Authentication: `SLACK_BOT_TOKEN` is a **shared-workflows repo secret**, injected via job `env:`, not an action input. Consumers still pass `slack-channel-id` (typically from their own repo `vars`/`secrets`). Dry-run does not require a token.
+Authentication: the reusable workflow takes the bot token as the `slack-bot-token` secret and sets `SLACK_BOT_TOKEN` in the job `env:`. Callers of the `notify-slack` action set `SLACK_BOT_TOKEN` in `env:` themselves. Consumers also pass `slack-channel-id` (typically from their own repo `vars`/`secrets`). Dry-run does not require a token.
 
 Docs: `.github/actions/notify-slack/README.md`, `.github/actions/send-slack/README.md`, `.github/workflows/docs/notify-slack.md`. Examples: `example_notify-slack.yaml`, tests: `test_notify-slack.yaml`, live integration: `test_notify-slack-integration.yaml` (optional).
 
@@ -78,23 +78,21 @@ All workflow inputs use hyphens and namespace prefixes:
 
 Required inputs listed first, then optional (alphabetical).
 
-## gh-workflows-ref Workaround
+## Self-checkout
 
-All reusable workflows require a `gh-workflows-ref` input that **must match** the version in the caller's `uses:` line. This exists because GitHub Actions provides no `github.called_workflow_ref`, so reusable workflows cannot discover their own ref. Without this, entrypoint scripts would be checked out from the wrong version.
-
-See: `.github/workflows/docs/why-gh-workflows-ref.md`
+A reusable workflow that runs scripts checks out shared-workflows at `job.workflow_sha` from `job.workflow_repository`, the commit and repository of the workflow file that defines the job. A "Verify shared-workflows commit" step runs before the checkout and fails the job when either value is empty. Reference an action in this repository from a reusable workflow with `$/.github/actions/<name>`. actionlint 1.7.x does not recognize either syntax, so `.github/actionlint.yaml` ignores those errors in `reusable_*.yaml`. `gh-workflows-ref` is deprecated and ignored.
 
 ## Artifact Pipeline Detail
 
-The `reusable_artifacts-cicd.yaml` orchestrator runs 5 jobs.
+The `reusable_artifacts-cicd.yaml` orchestrator runs 7 jobs. `sign-mac` and `sign-windows` run only when their inputs enable them.
 
-### Jobs: resolve -> build -> collect-matrix-artifacts -> sign -> deploy-signed
+### Jobs: resolve -> build -> collect-matrix-artifacts -> sign-mac -> sign-windows -> sign -> deploy-signed
 
 ### Build stage (`reusable_execute-build.yaml`)
 
 - Each matrix variant uploads its own GH artifact: `build-artifacts-{distro}-{arch}`
 - Upload path: `{working-directory}/{gh-artifact-directory}`; contents are flattened (upload-artifact strips the path prefix)
-- Build scripts run as temp subprocess files. `build-env` vars are parsed (semicolon-delimited `KEY=VALUE`) and exported; `MATRIX_JSON` is carried via a dedicated `matrix-json-data` input and also exported. Vars set inside the build script with plain `VAR=val` are local. **Must `export` them** for child processes (make, docker) to see them.
+- Build scripts run as temp subprocess files. `build-env` vars are parsed (semicolon-delimited `KEY=VALUE`) and exported; `MATRIX_JSON` is passed through a dedicated `matrix-json-data` input and also exported. Vars set inside the build script with plain `VAR=val` are local. **Must `export` them** for child processes (make, docker) to see them.
 
 ### Collect stage (`collect-matrix-artifacts` job)
 
@@ -184,4 +182,4 @@ uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@
 uses: ./.github/workflows/reusable_execute-build.yaml
 ```
 
-- **External** (consumer repos): Use tagged versions with matching `gh-workflows-ref`
+- **External** (consumer repos): Pin to a commit SHA with a semver comment, as in [Versioning](#versioning).

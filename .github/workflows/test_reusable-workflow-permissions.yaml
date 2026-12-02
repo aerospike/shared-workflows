@@ -31,3 +31,6 @@ jobs:
 
       - name: Run reusable workflow permission bats tests
         run: bats .github/workflows/lib/tests/test_reusable_workflow_permissions.bats
+
+      - name: Run reusable workflow self-checkout bats tests
+        run: bats .github/workflows/lib/tests/test_self_checkout.bats

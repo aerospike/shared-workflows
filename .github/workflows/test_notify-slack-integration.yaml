@@ -1,12 +1,11 @@
 name: "Test: Notify Slack integration"
 
-# Optional live Slack post. Requires repo secrets:
-#   SLACK_BOT_TOKEN        — bot token with chat:write
-#   SLACK_TEST_CHANNEL_ID  — target test channel (C…)
+# Optional live Slack post. Requires repo secret:
+#   SLACK_BOT_TOKEN  bot token with chat:write
 
 on:
   workflow_dispatch:
-    # checkov:skip=CKV_GHA_7:manual integration test; inputs select alert style and live vs dry-run
+    # checkov:skip=CKV_GHA_7:manual integration test; inputs select alert style, live vs dry-run, and channel
     inputs:
       message-type:
         description: Alert style to post
@@ -20,10 +19,15 @@ on:
           - warning
         default: info
       live-post:
-        description: When true, POST to Slack (requires SLACK_BOT_TOKEN and SLACK_TEST_CHANNEL_ID secrets)
+        description: When true, POST to Slack (requires slack-channel-id and the SLACK_BOT_TOKEN secret)
         required: false
         type: boolean
         default: false
+      slack-channel-id:
+        description: Slack channel name or ID for a live post
+        required: false
+        type: string
+        default: "#dev-infra-bot-testing"
 
 permissions:
   contents: read
@@ -33,7 +37,6 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       proceed: ${{ steps.check.outputs.proceed }}
-      slack-channel-id: ${{ steps.check.outputs.slack_channel_id }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -46,34 +49,30 @@ jobs:
         env:
           LIVE_POST: ${{ inputs.live-post }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          SLACK_TEST_CHANNEL_ID: ${{ secrets.SLACK_TEST_CHANNEL_ID }}
+          SLACK_CHANNEL_ID: ${{ inputs.slack-channel-id }}
         run: |
           set -euo pipefail
           proceed=false
-          channel_id="C0123456789"
           if [[ "${LIVE_POST}" != "true" ]]; then
             echo "::notice::Live Slack post skipped: set live-post to true to enable."
           elif [[ -z "${SLACK_BOT_TOKEN}" ]]; then
             echo "::notice::Live Slack post skipped: SLACK_BOT_TOKEN secret is not configured."
-          elif [[ -z "${SLACK_TEST_CHANNEL_ID}" ]]; then
-            echo "::notice::Live Slack post skipped: SLACK_TEST_CHANNEL_ID secret is not configured."
+          elif [[ -z "${SLACK_CHANNEL_ID}" ]]; then
+            echo "::notice::Live Slack post skipped: slack-channel-id input is empty."
           else
             proceed=true
-            channel_id="${SLACK_TEST_CHANNEL_ID}"
           fi
           echo "proceed=${proceed}" >> "$GITHUB_OUTPUT"
-          echo "slack_channel_id=${channel_id}" >> "$GITHUB_OUTPUT"
 
   notify-live:
     needs: guard
     if: needs.guard.outputs.proceed == 'true'
     uses: ./.github/workflows/reusable_notify-slack.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       message-type: ${{ inputs.message-type }}
       title: Integration test notification
       subtitle: ${{ inputs.message-type }} from test_notify-slack-integration.yaml
-      slack-channel-id: ${{ needs.guard.outputs.slack-channel-id }}
+      slack-channel-id: ${{ inputs.slack-channel-id }}
       dry-run: false
       child-blocks: |
         [
@@ -92,17 +91,18 @@ jobs:
             }
           }
         ]
+    secrets:
+      slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
 
   notify-dry-run:
     needs: guard
     if: needs.guard.outputs.proceed != 'true'
     uses: ./.github/workflows/reusable_notify-slack.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       message-type: ${{ inputs.message-type }}
       title: Integration test notification (dry-run)
       subtitle: ${{ inputs.message-type }} from test_notify-slack-integration.yaml
-      slack-channel-id: ${{ needs.guard.outputs.slack-channel-id }}
+      slack-channel-id: ${{ inputs.slack-channel-id }}
       dry-run: true
       child-blocks: |
         [
@@ -110,7 +110,7 @@ jobs:
             "type": "section",
             "text": {
               "type": "mrkdwn",
-              "text": "Dry-run fallback because live-post is disabled or secrets are missing."
+              "text": "Dry-run fallback because live-post is off, the bot token is missing, or slack-channel-id is empty."
             }
           }
         ]

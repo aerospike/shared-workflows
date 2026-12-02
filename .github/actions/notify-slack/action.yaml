@@ -61,7 +61,14 @@ runs:
     - name: Send Slack message
       id: send
       if: steps.send_gate.outputs.ready == 'true'
-      uses: ${{ github.action_path }}/../send-slack
-      with:
-        payload-json-b64: ${{ steps.prep.outputs.payload_json_b64 }}
-        dry-run: ${{ inputs.dry-run }}
+      shell: bash
+      env:
+        PAYLOAD_JSON_B64: ${{ steps.prep.outputs.payload_json_b64 }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        args=(--payload-b64 "${PAYLOAD_JSON_B64}")
+        if [[ "${DRY_RUN}" == "true" ]]; then
+          args+=(--dry-run)
+        fi
+        python3 "${GITHUB_ACTION_PATH}/../send-slack/slack_post.py" "${args[@]}"

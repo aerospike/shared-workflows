@@ -6,8 +6,7 @@ Use this action when you want a consistent Aerospike Slack alert layout with a t
 
 ## Prerequisites
 
-- Check out `shared-workflows` (sparse checkout of `.github/actions/notify-slack` and `.github/actions/send-slack` is enough).
-- Set `SLACK_BOT_TOKEN` on the job or workflow `env:` (shared-workflows repo secret for reusable workflows).
+- Set `SLACK_BOT_TOKEN` in the step or job `env:` for a live post.
 - Provide a Slack channel ID (`C…`).
 
 ## Message types
@@ -24,10 +23,10 @@ Use this action when you want a consistent Aerospike Slack alert layout with a t
 
 | Input              | Required | Default               | Description                                                |
 | ------------------ | -------- | --------------------- | ---------------------------------------------------------- |
-| `message-type`     | Yes      | —                     | `info`, `fail`, `success`, `blocked`, or `warning`         |
-| `title`            | Yes      | —                     | Container title                                            |
-| `subtitle`         | Yes      | —                     | Container subtitle                                         |
-| `slack-channel-id` | Yes      | —                     | Slack channel ID                                           |
+| `message-type`     | Yes      | -                     | `info`, `fail`, `success`, `blocked`, or `warning`         |
+| `title`            | Yes      | -                     | Container title                                            |
+| `subtitle`         | Yes      | -                     | Container subtitle                                         |
+| `slack-channel-id` | Yes      | -                     | Slack channel ID                                           |
 | `child-blocks`     | No       | `[]`                  | JSON array of Block Kit blocks inserted into the container |
 | `fallback-text`    | No       | `{title}: {subtitle}` | `chat.postMessage` `text` fallback                         |
 | `dry-run`          | No       | `false`               | Print payload without HTTP POST                            |
@@ -56,15 +55,8 @@ Hard failures (from `send-slack` when invoked):
 
 ```yaml
 steps:
-  - uses: actions/checkout@v4
-    with:
-      sparse-checkout: |
-        .github/actions/notify-slack
-        .github/actions/send-slack
-      sparse-checkout-cone-mode: false
-
   - name: Notify Slack
-    uses: ./.github/actions/notify-slack
+    uses: aerospike/shared-workflows/.github/actions/notify-slack@<sha> # vX.Y.Z
     env:
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
     with:
@@ -88,24 +80,35 @@ steps:
 
 ```yaml
 notify-failure:
+  needs: build
   if: failure()
-  uses: aerospike/shared-workflows/.github/workflows/reusable_notify-slack.yaml@<sha>
+  uses: aerospike/shared-workflows/.github/workflows/reusable_notify-slack.yaml@<sha> # vX.Y.Z
   with:
-    gh-workflows-ref: <sha>
     message-type: fail
     title: CI failed
     subtitle: ${{ github.repository }}
     slack-channel-id: ${{ vars.SLACK_CHANNEL_ID }}
-    child-blocks: ${{ steps.build-alert.outputs.child_blocks_json }}
+    child-blocks: |
+      [
+        {
+          "type": "section",
+          "text": {
+            "type": "mrkdwn",
+            "text": "<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>"
+          }
+        }
+      ]
+  secrets:
+    slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
 ```
 
-The reusable workflow checks out `shared-workflows` (sparse: `notify-slack` + `send-slack` actions) and reads `SLACK_BOT_TOKEN` from the shared-workflows repo secret — callers do not pass a Slack secret.
+The reusable workflow checks out `shared-workflows` (sparse: `notify-slack` and `send-slack`). Callers pass the bot token as the `slack-bot-token` secret. Without it, the workflow logs a notice and skips the post.
 
 See also:
 
 - [Consumer docs](../../workflows/docs/notify-slack.md)
-- [`example_notify-slack.yaml`](../../workflows/example_notify-slack.yaml) — dry-run matrix for all five message types
-- [`test_notify-slack-integration.yaml`](../../workflows/test_notify-slack-integration.yaml) — optional live post to `SLACK_TEST_CHANNEL_ID`
+- [`example_notify-slack.yaml`](../../workflows/example_notify-slack.yaml): dry-run matrix for all five message types
+- [`test_notify-slack-integration.yaml`](../../workflows/test_notify-slack-integration.yaml): optional live post to `#test` or another channel given at dispatch
 
 ## Tests
 

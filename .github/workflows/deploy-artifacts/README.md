@@ -40,7 +40,7 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 - A detector entry in the unified tarball content-detection block in `entrypoint.sh`'s `structure_build_artifacts()`
 - The ambiguous extension added to `get_known_extensions()` if not already covered by `TYPE_EXTENSIONS`
 
-**Types with custom path layouts** (JAR, NuGet, npm, PyPI) define an `upload_TYPE_packages()` override in `entrypoint.sh` instead of using the generic dispatch.
+**Types with custom path layouts** (JAR, NuGet, npm, PyPI, Go, Helm, crate, Windows, generic) define an `upload_TYPE_*` override in `entrypoint.sh` instead of using the generic dispatch.
 
 ## Inputs
 
@@ -51,7 +51,6 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 | `jf-build-id`                      | JFrog build ID for the overall build info                                                                                                                                                            | Yes      | -                               |
 | `jf-metadata-build-id`             | Build ID prefix used to discover child build-infos for aggregation (searches for `<prefix>*.json`). When empty, child build-info aggregation is skipped and only the parent build-info is published. | No       | `""`                            |
 | `version`                          | Version string for build info                                                                                                                                                                        | Yes      | -                               |
-| `gh-workflows-ref`                 | Git ref for shared-workflows (**must match `uses:`**)                                                                                                                                                | Yes      | -                               |
 | `build-type`                       | Freeform label applied as `build.type` target-prop (e.g., release, nightly)                                                                                                                          | No       | `""`                            |
 | `internal`                         | Mark artifacts as internal-only (`internal=true` target-prop)                                                                                                                                        | No       | `false`                         |
 | `dry-run`                          | Show what would be uploaded without uploading                                                                                                                                                        | No       | `false`                         |
@@ -60,11 +59,12 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 | `gh-checkout-path`                 | Directory to checkout shared-workflows into                                                                                                                                                          | No       | `shared-workflows`              |
 | `gh-retention-days`                | Retention days for the artifacts                                                                                                                                                                     | No       | `1`                             |
 | `jf-url`                           | JFrog Artifactory URL                                                                                                                                                                                | No       | `https://artifact.aerospike.io` |
-| `oidc-provider-name`               | OIDC provider name for authentication                                                                                                                                                                | No       | `gh-aerospike`                  |
-| `oidc-audience`                    | OIDC audience for authentication                                                                                                                                                                     | No       | `aerospike`                     |
+| `oidc-provider-name`               | OIDC provider name for authentication. Defaults to `gh-` and the caller's GitHub org, for example `gh-aerospike` or `gh-aerospike-dbaas`                                                             | No       | `gh-<github-org>`               |
+| `oidc-audience`                    | OIDC audience for authentication. Defaults to the caller's GitHub org, for example `aerospike` or `aerospike-dbaas`                                                                                  | No       | `<github-org>`                  |
 | `runs-on`                          | The runner to use                                                                                                                                                                                    | No       | `ubuntu-22.04`                  |
 | `gh-upload-bundle-metadata`        | When true and `structured_build_artifacts/.maven-bundle-metadata.json` exists after deploy, upload it as a workflow artifact for downstream jobs (e.g. release bundle annotate).                     | No       | `true`                          |
 | `gh-bundle-metadata-artifact-name` | GitHub artifact name for the uploaded `.maven-bundle-metadata.json`.                                                                                                                                 | No       | `bundle-metadata`               |
+| `gh-workflows-ref`                 | Deprecated and ignored. Will be removed in a future release.                                                                                                                                         | No       | -                               |
 
 ## Outputs
 
@@ -84,7 +84,7 @@ Artifacts arrive in `build-artifacts/` as a flat collection from the sign stage.
 - `.crate` files are validated with `is_crate_package()` (Cargo.toml `[package]` name and version) before structuring; invalid archives are skipped
 - Gzipped tarballs (`.tgz` and `.tar.gz`) and zip archives (`.zip`) are inspected with content-based detectors to distinguish npm packages, PyPI source distributions, Go modules, Helm charts (`.tgz` containing `Chart.yaml`), and generic archives
 - Companion files (defined per type in `TYPE_COMPANIONS`) are automatically copied alongside their primary artifact
-- A `release-bundle-record.json` in the artifacts root is written to `generic/docker/docker-images.json`. See [Docker and OCI bundle metadata](#docker-and-oci-bundle-metadata)
+- `release-bundle-record.json`: see [Docker and OCI bundle metadata](#docker-and-oci-bundle-metadata)
 - Generic catches everything not claimed by the above
 
 ### 2. Upload phase
@@ -92,7 +92,7 @@ Artifacts arrive in `build-artifacts/` as a flat collection from the sign stage.
 Each type directory is uploaded to its respective repository with appropriate properties. The upload functions are driven by the type registry:
 
 - Simple types (DEB, RPM) use the generic `upload_type()` dispatch which calls `get_TYPE_props()` and `get_TYPE_extra_flags()` by convention
-- Types with custom path layouts (JAR, NuGet, npm, PyPI, Go, crate, win, generic) define `upload_TYPE_*` overrides in `entrypoint.sh`
+- Types with custom path layouts (JAR, NuGet, npm, PyPI, Go, Helm, crate, win, generic) define `upload_TYPE_*` overrides in `entrypoint.sh`
 - All uploads go through `jf_upload()` or `run jf rt upload` which adds standard flags (`--build-name`, `--build-number`, `--project`)
 
 ### 3. Build info
@@ -257,10 +257,6 @@ deploy-artifacts/
     helpers/             # Test setup, command parsers, assertions
 ```
 
-## Required: gh-workflows-ref
-
-The `gh-workflows-ref` input is **required** and must match the version in your `uses:` line. See [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md) for details.
-
 ## Permissions
 
 Callers grant:
@@ -271,8 +267,4 @@ permissions:
   id-token: write
 ```
 
-## Prerequisites
-
-- JFrog Artifactory instance with OIDC authentication configured
-- GitHub Actions with OIDC token access to Artifactory
-- Build artifacts available as downloadable artifacts
+The JFrog OIDC provider named by `oidc-provider-name` needs an identity mapping that grants the caller's repository deploy permission on the target repositories.
