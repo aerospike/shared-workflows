@@ -50,6 +50,8 @@ jobs:
   test-single-node:
     name: Single node (defaults)
     runs-on: ubuntu-22.04
+    outputs:
+      server-digest: ${{ steps.setup-aerospike-server.outputs.server-digest }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -80,6 +82,18 @@ jobs:
           [[ "${{ steps.setup-aerospike-server.outputs.network-name }}" == "aerospike-net" ]] \
             || { echo "Unexpected network-name"; exit 1; }
 
+      - name: Verify the container runs the resolved digest
+        env:
+          SERVER_IMAGE: ${{ steps.setup-aerospike-server.outputs.server-image }}
+        run: |
+          repository=aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise
+          expected_digest=$(docker buildx imagetools inspect "$repository:latest" --format '{{.Manifest.Digest}}')
+          container_image=$(docker inspect aerospike-1 --format '{{.Config.Image}}')
+          [[ "$container_image" == "$repository@$expected_digest" ]] \
+            || { echo "aerospike-1 runs $container_image, not $repository@$expected_digest"; exit 1; }
+          [[ "$SERVER_IMAGE" == "$container_image" ]] \
+            || { echo "server-image $SERVER_IMAGE does not match the container"; exit 1; }
+
       - name: Verify container is running
         run: |
           docker ps --filter "name=aerospike-1" --format '{{.Names}}' | grep -q aerospike-1
@@ -96,6 +110,37 @@ jobs:
           echo "Exit code: $rc"
           echo "asinfo status: $result"
           [[ $rc -eq 0 && "$result" == *"ok"* ]] || { echo "Expected status=ok"; exit 1; }
+
+  test-server-digest:
+    name: Pinned server digest
+    needs: test-single-node
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Aerospike Server from the single-node digest
+        id: setup-aerospike-server
+        uses: ./.github/actions/setup-aerospike-server
+        with:
+          server-tag: no-such-tag
+          server-digest: ${{ needs.test-single-node.outputs.server-digest }}
+          oidc-provider: ${{ vars.JFROG_OIDC_PROVIDER }}
+          oidc-audience: ${{ vars.JFROG_OIDC_AUDIENCE }}
+          enable-bash-trace-mode: ${{ env.ENABLE_BASH_TRACE_MODE }}
+
+      - name: Verify the container runs the given digest
+        env:
+          PINNED_DIGEST: ${{ needs.test-single-node.outputs.server-digest }}
+        run: |
+          container_image=$(docker inspect aerospike-1 --format '{{.Config.Image}}')
+          [[ "$container_image" == "aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise@$PINNED_DIGEST" ]] \
+            || { echo "aerospike-1 runs $container_image"; exit 1; }
 
   test-unpublished-ports:
     name: Unpublished host ports

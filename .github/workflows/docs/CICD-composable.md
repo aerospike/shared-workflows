@@ -127,8 +127,7 @@ The `if: always() && !cancelled() && !failure()` on the GPG sign job ensures it 
 
 ```yaml
 sign-windows:
-  needs: [collect, sign-mac]
-  if: always() && !cancelled() && !failure()
+  needs: collect
   uses: aerospike/shared-workflows/.github/workflows/reusable_sign-win-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
@@ -210,7 +209,7 @@ At Aerospike, release bundles are the only way artifacts are promoted between en
 
 - **Deploy fails on "Upload Maven bundle metadata"** → check the step log: either no `.maven-bundle-metadata.json` was produced, or structuring failed earlier in the job.
 - **Create-release-bundle fails on "Download Maven bundle metadata artifact"** → confirm deploy actually uploaded it (its `bundle-metadata-available` output is `true`) and that `gh-bundle-metadata-artifact-name` matches deploy's `bundle-metadata-artifact-name` output.
-- **Deploy fails (auth)** → confirm GitHub→JFrog **OIDC** trust/policy is configured and that the workflow's identity has deploy permission to the target project/repo. Common causes: wrong audience or missing `id-token: write`.
+- **Deploy fails (auth)** → confirm GitHub→JFrog **OIDC** trust/policy is configured and that the workflow's identity has deploy permission to the target project/repo. Common mistakes: wrong audience or incorrect token permissions.
 - **Docker push fails** → check that `jf-project` and `repo-scope` name an existing Docker repository (the registry is `{jf-registry-base}/{jf-project}{repo-scope}`), then verify JFrog permissions and OIDC authentication.
 - **Bundle issues** → see the troubleshooting section in [Release Bundles](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/release-bundles.md#troubleshooting).
 
