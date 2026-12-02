@@ -64,8 +64,6 @@ jobs:
       version: v1.0.0
       jf-url: https://artifact.aerospike.io
       # gh-checkout-path defaults to 'shared-workflows'
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
       dry-run: true
 
   # dry-run must stay true: this runs against real JFrog.

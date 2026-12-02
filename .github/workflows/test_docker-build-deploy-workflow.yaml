@@ -58,8 +58,6 @@ jobs:
       context: ./.github/workflows/execute-build/test_apps/hi
       file: ./.github/workflows/execute-build/test_apps/hi/Dockerfile
       jf-build-name: test-container
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
 
   # A single-platform call must still publish a multi-platform manifest index.
   # Distinct image-name and build-name so its artifacts and build-info do not
@@ -75,8 +73,6 @@ jobs:
       context: ./.github/workflows/execute-build/test_apps/hi
       file: ./.github/workflows/execute-build/test_apps/hi/Dockerfile
       jf-build-name: test-container-single
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
 
   # Produces the artifacts the build-context delivery call consumes. `ctx-decoy`
   # is deliberately not requested, so the image can be checked for its absence.
@@ -136,8 +132,6 @@ jobs:
       context: ./.github/workflows/execute-build/test_apps/ctx
       file: ./.github/workflows/execute-build/test_apps/ctx/Dockerfile
       jf-build-name: test-container-ctx
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
       gh-context-artifacts-json: |
         [{"name": "ctx-fixture", "dest": "artifacts"}, {"name": "ctx-extra", "dest": "extra"}]
 

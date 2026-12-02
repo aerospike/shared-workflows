@@ -43,8 +43,8 @@ jobs:
 - `jfrog-token-secret` (boolean, default `true`): Mount the JFrog OIDC token as the `jfrog_token` build secret. Set `false` when the Dockerfile doesn't read it. The run fails if it is `false` and `jf-go-repo` is set. See [Build Secrets](#build-secrets)
 - `labels-json` (string, default `{}`): JSON object of image labels (e.g., `{"com.aerospike.version":"7.0.0","com.aerospike.release":"stable","maintainer":"Aerospike"}`)
 - `no-cache` (boolean, default `false`): Build every layer without reading the build cache (pass-through to docker/build-push-action). See [Multi-arch build and caching](#multi-arch-build-and-caching)
-- `oidc-audience` (string, default `aerospike`): OIDC audience value for token
-- `oidc-provider-name` (string, default `gh-aerospike`): JFrog OIDC provider name
+- `oidc-audience` (string, default `<github-org>`, for example `aerospike` or `aerospike-dbaas`): OIDC audience value for token
+- `oidc-provider-name` (string, default `gh-<github-org>`, for example `gh-aerospike` or `gh-aerospike-dbaas`): JFrog OIDC provider name
 - `platforms` (string, default `linux/amd64,linux/arm64`): Comma-separated target platforms for buildx
 - `provenance` (string, default `mode=max`): BuildKit provenance setting (`''`, `'false'`, or `'mode=max'`)
 - `push` (boolean, default `true`): Whether to push the image
@@ -143,7 +143,7 @@ Two independent caching levers reduce repeat work:
 
 ## OIDC
 
-Authenticate with the org-scoped provider (defaults: `oidc-provider-name: gh-aerospike`, `oidc-audience: aerospike`). Your repo needs a per-repo OIDC mapping in tf-artifactory granting write to the target project's dev locals plus read + cache-deploy on the public-mirror remotes (the standard consumer mapping). Without the cache-deploy grant, base-image pull-through (lever 1) cannot populate the cache on the first pull.
+Authenticate with the org-scoped provider (defaults: `oidc-audience: <github-org>` and `oidc-provider-name: gh-<github-org>`, where `<github-org>` is the calling repository's GitHub org). Your repo needs a per-repo OIDC mapping in tf-artifactory granting write to the target project's dev locals plus read + cache-deploy on the public-mirror remotes (the standard consumer mapping). Without the cache-deploy grant, base-image pull-through (lever 1) cannot populate the cache on the first pull.
 
 ## Tag Generation
 

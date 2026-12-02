@@ -99,11 +99,11 @@ on:
         description: Build every layer without reading the build cache (pass-through to docker/build-push-action)
       oidc-audience:
         type: string
-        default: aerospike
+        default: ${{ github.repository_owner }}
         description: OIDC audience value for token
       oidc-provider-name:
         type: string
-        default: gh-aerospike
+        default: gh-${{ github.repository_owner }}
         description: JFrog OIDC provider name
       platforms:
         type: string

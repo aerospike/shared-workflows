@@ -33,8 +33,6 @@ jobs:
       jf-build-name: my-app
       version: 1.2.3
       gh-artifact-directory: dist
-      oidc-audience: aerospike # Required
-      oidc-provider-name: gh-aerospike # Required
       build-script: | # Provide build-script OR build-script-path, not both
         make build
       # Optional:
@@ -94,7 +92,7 @@ This workflow does not lint or unit-test charts. Run [chart-testing (`ct`)](http
 - When **`sign-windows: true`**, pass **`es_ov_username`**, **`es_ov_password`**, **`es_ov_credential_id`**, and **`es_ov_totp_secret`** into this workflow (for example from repository secrets **`ES_OV_USERNAME`**, **`ES_OV_PASSWORD`**, **`ES_OV_CREDENTIAL_ID`**, **`ES_OV_TOTP_SECRET`**). NuGet signing in the same pipeline still uses **`es-username`**, **`es-password`**, **`credential_id`**, and **`es-totp_secret`**.
 - The workflow generates a parent build-id automatically.
 - All artifacts get `version` and `package_name` target-props. Use `build-type` and `internal` for additional categorization.
-- **OIDC:** `oidc-audience` and `oidc-provider-name` are required. Aerospike consumers normally use `oidc-audience: aerospike` and `oidc-provider-name: gh-aerospike`.
+- **OIDC:** `oidc-audience` defaults to `<github-org>` and `oidc-provider-name` to `gh-<github-org>`, where `<github-org>` is the calling repository's GitHub org, for example `aerospike` / `gh-aerospike` or `aerospike-dbaas` / `gh-aerospike-dbaas`. This selects the org-level JFrog provider. Set them only to use a project-level or test provider.
 - **Build script:** Provide either `build-script` (inline) or `build-script-path` (path to a script file), not both.
 - **build-env:** Optional semicolon-delimited `KEY=VALUE` pairs exported into the build script's environment (use `\;` for a literal semicolon). Matrix-level `build-env` merges with the top-level value rather than replacing it.
 - **Language/tool setup:** Set `setup-java: true` and optionally `java-version` (default `"21"`), `java-distribution` (default `temurin`), and `java-cache` (default `maven`). The same passthrough exists for `setup-dotnet` (`dotnet-version`, default `8.0`), `setup-python` (`python-version`, default `3.12`), and `setup-helm` (`helm-version`, default `latest`). Each toolchain is set up before your `build-script` runs. Matrix entries can override these per build.

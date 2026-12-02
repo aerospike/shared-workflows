@@ -63,12 +63,12 @@ on:
         description: OIDC audience
         required: false
         type: string
-        default: aerospike
+        default: ${{ github.repository_owner }}
       oidc-provider-name:
         description: OIDC provider name
         required: false
         type: string
-        default: gh-aerospike
+        default: gh-${{ github.repository_owner }}
       runs-on:
         description: The runner to use
         required: false
