@@ -86,7 +86,9 @@ on:
         default: true
         description: >-
           Mount the JFrog OIDC token as the jfrog_token build secret. Set false
-          when the Dockerfile doesn't read it, so no RUN step can.
+          when the Dockerfile doesn't read it, so no RUN step can. The run
+          fails if this is false and jf-go-repo is set, because the goproxy
+          secret contains the same token.
       labels-json:
         type: string
         default: "{}"
@@ -553,9 +555,8 @@ jobs:
           set -euo pipefail
           to_kv() { jq -r 'to_entries|map("\(.key)=\(.value)")|.[]'; }
 
-          # Build-args persist in image history and in provenance. The JFrog
-          # token reaches the build only through the jfrog_token secret-file
-          # mount, and only when jfrog-token-secret is true.
+          # Build-args persist in image history and in provenance. Never pass
+          # the JFrog token as one.
           build_args="$(to_kv <<<"$BUILD_ARGS_JSON")"
 
           # User labels override the generated OCI set.
@@ -601,6 +602,10 @@ jobs:
 
           jf_go_repo="${JF_GO_REPO:-}"
           if [ -n "$jf_go_repo" ]; then
+            if [ "$JFROG_TOKEN_SECRET" != true ]; then
+              echo "::error::jfrog-token-secret is false, but jf-go-repo is set and its goproxy build secret contains the same JFrog token. Unset jf-go-repo or set jfrog-token-secret to true."
+              exit 1
+            fi
             # OIDC users and tokens contain characters reserved in a URL
             # userinfo component ('@', ':', '/', '+'), so they must be encoded.
             oidc_user_enc=$(jq -rn 'env.OIDC_USER | @uri')
