@@ -6,9 +6,11 @@ description: |
   Also emits Maven bundle metadata JSON (`.maven-bundle-metadata.json`) when any `*.pom` is scanned.
 inputs:
   script-path:
-    description: Path to detect_types.sh (relative to workspace unless absolute)
+    description: |
+      Path to detect_types.sh (relative to workspace unless absolute).
+      Empty runs the detect_types.sh from this action's repository at the ref in `uses:`.
     required: false
-    default: .github/workflows/deploy-artifacts/detect_types.sh
+    default: ""
   artifacts-dir:
     description: Directory containing merged build artifacts to scan (default matches collect-build-artifacts output)
     required: false
@@ -37,28 +39,30 @@ runs:
     - id: detect
       name: Detect content-based artifact types
       shell: bash
+      env:
+        SCRIPT_PATH: ${{ inputs.script-path }}
+        ARTIFACTS_DIR: ${{ inputs.artifacts-dir }}
+        WORKING_DIR: ${{ inputs.working-dir }}
       run: |
         set -euo pipefail
-        script="${{ inputs.script-path }}"
+        script="${SCRIPT_PATH:-${GITHUB_ACTION_PATH}/../../workflows/deploy-artifacts/detect_types.sh}"
         if [[ ! -f "$script" ]]; then
           echo "Error: detect_types script not found at $script" >&2
-          echo "Checkout shared-workflows (or sparse-checkout deploy-artifacts) before this action." >&2
           exit 1
         fi
         chmod +x "$script"
 
         workdir_arg=()
-        if [[ -n "${{ inputs.working-dir }}" ]]; then
-          workdir_arg=(--working-dir "${{ inputs.working-dir }}")
+        if [[ -n "$WORKING_DIR" ]]; then
+          workdir_arg=(--working-dir "$WORKING_DIR")
         fi
 
         "$script" \
-          --artifacts-dir "${{ inputs.artifacts-dir }}" \
+          --artifacts-dir "$ARTIFACTS_DIR" \
           "${workdir_arg[@]}"
 
-        workdir="${{ inputs.working-dir }}"
-        if [[ -n "$workdir" ]]; then
-          struct_dir="${workdir%/}/structured_build_artifacts"
+        if [[ -n "$WORKING_DIR" ]]; then
+          struct_dir="${WORKING_DIR%/}/structured_build_artifacts"
         else
           struct_dir="structured_build_artifacts"
         fi
