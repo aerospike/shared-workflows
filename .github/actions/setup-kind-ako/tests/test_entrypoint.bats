@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests for setup-kind-ako that do not need a cluster. helm, kubectl and sudo are stubs.
+# Tests for setup-kind-ako that do not need a cluster. helm, kubectl, docker, kind and sudo are stubs.
 
 GIT_ROOT="$(git rev-parse --show-toplevel)"
 ENTRYPOINT="$GIT_ROOT/.github/actions/setup-kind-ako/entrypoint.sh"
@@ -44,6 +44,15 @@ case "$*" in
 *"get cm coredns"*) printf '.:53 {\n    errors\n}\n' ;;
 *"get nodes"*) printf '172.18.0.2' ;;
 esac
+EOF
+    cat >"$TEST_TMPDIR/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+echo "docker $*" >>"$CALLS"
+[[ $1 != pull || -z ${DOCKER_PULL_FAILS-} ]]
+EOF
+    cat >"$TEST_TMPDIR/bin/kind" <<'EOF'
+#!/usr/bin/env bash
+echo "kind $*" >>"$CALLS"
 EOF
     cat >"$TEST_TMPDIR/bin/sudo" <<'EOF'
 #!/usr/bin/env bash
@@ -293,6 +302,36 @@ teardown() {
     ! grep -q 'coredns' "$CALLS" || false
     [ ! -e "$WORK_DIR/Corefile" ]
     grep -qx '172.18.0.2 as-endpoint.test' "$HOSTS_FILE"
+}
+
+@test "an image on a registry host is pulled and loaded into kind, any other image is left to the node" {
+    local -a cases=(
+        "aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise:8.1.2.3 load"
+        "localhost:5000/aerospike-server-enterprise:8.1.2.3 load"
+        "aerospike/aerospike-server-enterprise:8.1.2.5 skip"
+        "aerospike-server-enterprise:8.1.2.5 skip"
+    )
+    local entry
+    for entry in "${cases[@]}"; do
+        : >"$CALLS"
+        SERVER_IMAGE=${entry% *} run_function 'load_server_image'
+
+        [ "$status" -eq 0 ]
+        if [[ ${entry#* } == load ]]; then
+            grep -qx "docker pull ${entry% *}" "$CALLS"
+            grep -q '^kind load image-archive .* --name kind-ako$' "$CALLS"
+        else
+            ! grep -q '^\(docker\|kind\) ' "$CALLS" || false
+        fi
+    done
+}
+
+@test "a failed pull stops setup before anything is loaded into kind" {
+    DOCKER_PULL_FAILS=1 SERVER_IMAGE=aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise:8.1.2.3 \
+        run_function 'load_server_image'
+
+    [ "$status" -ne 0 ]
+    ! grep -q '^kind ' "$CALLS" || false
 }
 
 @test "configuredIP renders the base values with the AKO chart version" {

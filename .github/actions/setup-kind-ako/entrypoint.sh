@@ -27,6 +27,7 @@ TLS_NAME="aerospike-tls"
 AKO_NAMESPACE="ako"
 INGRESS_NAMESPACE="ingress-nginx"
 STARTUP_TIMEOUT=300
+KIND_CLUSTER_NAME="kind-ako"
 CERT_MANAGER_CHART_VERSION="v1.21.3"
 CERT_MANAGER_HELM_REPO="https://charts.jetstack.io"
 INGRESS_NGINX_CHART_VERSION="4.15.1"
@@ -109,6 +110,17 @@ write_kind_config() {
         done
     } >"$WORK_DIR/kind-config.yaml"
     write_output kind-config "$WORK_DIR/kind-config.yaml"
+}
+
+# kind load docker-image fails with "content digest not found" when Docker uses the containerd image store.
+load_server_image() {
+    local host=${SERVER_IMAGE%%/*}
+    local archive="$WORK_DIR/server-image.tar"
+    [[ $SERVER_IMAGE == */* && ($host == *[.:]* || $host == localhost) ]] || return 0
+    docker pull "$SERVER_IMAGE"
+    docker image save --platform linux --output "$archive" "$SERVER_IMAGE"
+    kind load image-archive "$archive" --name "$KIND_CLUSTER_NAME"
+    rm -f "$archive"
 }
 
 prepare_node() {
@@ -342,6 +354,7 @@ cmd_setup() {
     apply_pinned_defaults
     mkdir -p "$WORK_DIR"
     echo "::add-mask::${ADMIN_PASSWORD}"
+    run_group "Load the server image into kind" load_server_image
     run_group "Prepare the node and the endpoint hostname" prepare_node
     run_group "Install cert-manager and AKO" install_ako
     run_group "Apply AerospikeCluster" deploy_cluster

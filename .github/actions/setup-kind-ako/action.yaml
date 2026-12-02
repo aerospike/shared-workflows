@@ -73,7 +73,10 @@ inputs:
     required: false
     default: "true"
   server-image:
-    description: Aerospike server image used by the AerospikeCluster, as repository:tag
+    description: >
+      Aerospike server image used by the AerospikeCluster, as repository:tag.
+      An image that names a registry host is pulled with the runner's Docker
+      login and loaded into kind, so log in to that registry before this action.
     required: false
     default: aerospike/aerospike-server-enterprise:8.1.2.5
 

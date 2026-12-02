@@ -139,3 +139,50 @@ jobs:
             exit 1
           fi
           echo "rejected ${ENDPOINT}:${port} as ${ENDPOINT}"
+
+  jfrog-server-image:
+    name: kind plus AKO with a server image from JFrog
+    if: ${{ github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SERVER_IMAGE: aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise:8.1.2.3
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install JFrog CLI
+        id: jf
+        uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
+        env:
+          JF_URL: https://aerospike.jfrog.io
+        with:
+          oidc-provider-name: ${{ vars.JFROG_OIDC_PROVIDER }}
+          oidc-audience: ${{ vars.JFROG_OIDC_AUDIENCE }}
+
+      - name: Docker login
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: aerospike.jfrog.io
+          username: ${{ steps.jf.outputs.oidc-user }}
+          password: ${{ steps.jf.outputs.oidc-token }}
+
+      - name: Setup kind and AKO
+        uses: ./.github/actions/setup-kind-ako
+        with:
+          features-content: ${{ secrets.AES_FEATURES_CONF }}
+          server-image: ${{ env.SERVER_IMAGE }}
+
+      - name: Verify the server runs the JFrog image
+        run: |
+          image=$(kubectl -n aerospike get pod aerocluster-0-0 -o jsonpath='{.spec.containers[?(@.name=="aerospike-server")].image}')
+          [[ "$image" == "$SERVER_IMAGE" ]] || { echo "::error::the server runs ${image}"; exit 1; }
+          echo "the server runs ${image}"
