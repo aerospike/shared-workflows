@@ -19,7 +19,7 @@ setup() {
     export KIND_NODE_IMAGE=kindest/node:v1.35.0
     export ALTERNATE_ACCESS=configuredIP
     export MULTI_POD_PER_HOST=true
-    export SKIP_COREDNS_ENTRY=false
+    export CLUSTER_ENDPOINT_DNS=true
     export CALLS="$TEST_TMPDIR/calls"
     export HOSTS_FILE="$TEST_TMPDIR/hosts"
     export SECRET_FILE="$TEST_TMPDIR/secret"
@@ -201,11 +201,11 @@ teardown() {
     [[ "$output" == *"multi-pod-per-host must be true or false"* ]]
 }
 
-@test "prepare rejects skip-coredns-entry other than true or false" {
-    SKIP_COREDNS_ENTRY=yes run "$ENTRYPOINT" prepare
+@test "prepare rejects cluster-endpoint-dns other than true or false" {
+    CLUSTER_ENDPOINT_DNS=yes run "$ENTRYPOINT" prepare
 
     [ "$status" -ne 0 ]
-    [[ "$output" == *"skip-coredns-entry must be true or false"* ]]
+    [[ "$output" == *"cluster-endpoint-dns must be true or false"* ]]
 }
 
 @test "prepare rejects a server-image login that has no inline credentials" {
@@ -303,8 +303,8 @@ teardown() {
     grep -q '172.18.0.2 as-endpoint.test' "$WORK_DIR/Corefile"
 }
 
-@test "skip-coredns-entry true leaves CoreDNS alone and still adds the runner hosts entry" {
-    SKIP_COREDNS_ENTRY=true run_function 'prepare_node'
+@test "cluster-endpoint-dns false leaves CoreDNS alone and still adds the runner hosts entry" {
+    CLUSTER_ENDPOINT_DNS=false run_function 'prepare_node'
 
     [ "$status" -eq 0 ]
     ! grep -q 'coredns' "$CALLS" || false

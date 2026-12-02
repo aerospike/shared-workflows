@@ -3,7 +3,7 @@ description: >
   Starts a kind cluster, installs the chosen Aerospike Kubernetes Operator
   version, applies an AerospikeCluster with configuredIP or networkLoadBalancer
   alternate access and one or many pods per node, installs ingress-nginx with a
-  tcp-services ConfigMap, and, unless skip-coredns-entry is true, adds the
+  tcp-services ConfigMap, and, when cluster-endpoint-dns is true, adds the
   CoreDNS entry that lets the server resolve the endpoint hostname.
 
 inputs:
@@ -39,6 +39,13 @@ inputs:
       matching cluster chart.
     required: false
     default: ""
+  cluster-endpoint-dns:
+    description: >
+      true adds a CoreDNS entry so the cluster resolves the endpoint hostname.
+      Set false only with a server-image on server 8.2.1 or later. Earlier
+      servers resolve the hostname at startup and exit without the entry.
+    required: false
+    default: "true"
   cluster-size:
     description: >
       Initial AerospikeCluster size. One server keeps setup inside the L3
@@ -71,13 +78,6 @@ inputs:
       To pull from a private registry, log in to it before this action.
     required: false
     default: aerospike/aerospike-server-enterprise:8.1.2.5
-  skip-coredns-entry:
-    description: >
-      true skips the CoreDNS entry for the endpoint hostname. Set it only with a
-      server-image on server 8.2.1 or later. Earlier servers resolve the hostname
-      at startup and exit without the entry.
-    required: false
-    default: "false"
 
 outputs:
   admin-password:
@@ -117,13 +117,13 @@ runs:
         AKO_VERSION: ${{ inputs.ako-version }}
         ALTERNATE_ACCESS: ${{ inputs.alternate-access }}
         CLUSTER_CHART_VERSION: ${{ inputs.cluster-chart-version }}
+        CLUSTER_ENDPOINT_DNS: ${{ inputs.cluster-endpoint-dns }}
         CLUSTER_SIZE: ${{ inputs.cluster-size }}
         ENABLE_TLS: ${{ inputs.enable-tls }}
         FEATURES_CONTENT: ${{ inputs.features-content }}
         KIND_NODE_IMAGE: ${{ inputs.kind-node-image }}
         MULTI_POD_PER_HOST: ${{ inputs.multi-pod-per-host }}
         SERVER_IMAGE: ${{ inputs.server-image }}
-        SKIP_COREDNS_ENTRY: ${{ inputs.skip-coredns-entry }}
       run: bash "${{ github.action_path }}/entrypoint.sh" prepare
 
     # install_only, because kind-action's post step deletes the cluster it created, which took 10 minutes
@@ -156,11 +156,11 @@ runs:
         AKO_VERSION: ${{ inputs.ako-version }}
         ALTERNATE_ACCESS: ${{ inputs.alternate-access }}
         CLUSTER_CHART_VERSION: ${{ inputs.cluster-chart-version }}
+        CLUSTER_ENDPOINT_DNS: ${{ inputs.cluster-endpoint-dns }}
         CLUSTER_SIZE: ${{ inputs.cluster-size }}
         ENABLE_TLS: ${{ inputs.enable-tls }}
         FEATURES_CONTENT: ${{ inputs.features-content }}
         KIND_NODE_IMAGE: ${{ inputs.kind-node-image }}
         MULTI_POD_PER_HOST: ${{ inputs.multi-pod-per-host }}
         SERVER_IMAGE: ${{ inputs.server-image }}
-        SKIP_COREDNS_ENTRY: ${{ inputs.skip-coredns-entry }}
       run: bash "${{ github.action_path }}/entrypoint.sh" setup
