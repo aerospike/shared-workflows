@@ -123,7 +123,6 @@ jobs:
     needs: [build-quay-1]
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: ${{ needs.build-quay-1.outputs.jf-build-name }}:${{ needs.build-quay-1.outputs.jf-build-id }}
       jf-bundle-name: test-docker-release
@@ -135,7 +134,6 @@ jobs:
     needs: [build-openshift-1]
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: ${{ needs.build-openshift-1.outputs.jf-build-name }}:${{ needs.build-openshift-1.outputs.jf-build-id }}
       jf-bundle-name: test-docker-release
@@ -147,7 +145,6 @@ jobs:
     needs: [build-quay-openshift-1]
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: ${{ needs.build-quay-openshift-1.outputs.jf-build-name }}:${{ needs.build-quay-openshift-1.outputs.jf-build-id }}
       jf-bundle-name: test-docker-release
@@ -159,7 +156,6 @@ jobs:
     needs: [build-openshift-2a, build-openshift-2b]
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: >-
         ${{ needs.build-openshift-2a.outputs.jf-build-name }}:${{ needs.build-openshift-2a.outputs.jf-build-id }},

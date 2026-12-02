@@ -26,12 +26,12 @@ This workflow executes a custom build script and uploads the resulting artifacts
 | `oidc-audience`              | OIDC audience                                                                                                                              | No       | `aerospike`                     |
 | `runs-on`                    | The runner to use for the build                                                                                                            | No       | `ubuntu-22.04`                  |
 | `gh-checkout-path`           | Directory to checkout the shared-workflows repository into                                                                                 | No       | `shared-workflows`              |
-| `gh-workflows-ref`           | Git ref for shared-workflows (**should match your `uses:` version**)                                                                       | Yes      | -                               |
 | `gh-source-repository`       | Repository to checkout for source code (format owner/repo)                                                                                 | No       | `${{ github.repository }}`      |
 | `gh-source-ref`              | Reference to checkout for source repository (branch, tag, or commit)                                                                       | No       | -                               |
 | `gh-source-path`             | Directory to checkout the source repository into. If set to an empty string, the source repository is not checked out.                     | No       | `local`                         |
 | `gh-source-app-client-id`    | Client ID of a GitHub App used to mint the source checkout token. See [Private source checkouts](#private-source-checkouts).               | No       | -                               |
 | `gh-source-app-repositories` | Repositories the minted token may reach. Empty means every repository in the App installation.                                             | No       | -                               |
+| `gh-workflows-ref`           | Deprecated and ignored. Will be removed in a future release.                                                                               | No       | -                               |
 | `build-env`                  | Semicolon-delimited `KEY=VALUE` pairs exported to the build script. Use `\;` for a literal `;`, `\\` for a backslash.                      | No       | -                               |
 | `matrix-json-data`           | JSON for the current matrix entry. Exported as `MATRIX_JSON` to the build subprocess. Set automatically by `reusable_artifacts-cicd.yaml`. | No       | -                               |
 | `publish-build-info`         | Whether to publish build-info to JFrog                                                                                                     | No       | `true`                          |
@@ -46,12 +46,21 @@ This workflow executes a custom build script and uploads the resulting artifacts
 | `setup-helm`                 | Install the Helm CLI before the build script runs                                                                                          | No       | `false`                         |
 | `helm-version`               | Helm version (when `setup-helm`)                                                                                                           | No       | `latest`                        |
 | `dry-run`                    | Whether to run in dry-run mode                                                                                                             | No       | `false`                         |
+| `job-name`                   | Display name for the build job in the Actions UI                                                                                           | No       | job id                          |
 
 \*Either `build-script` or `build-script-path` is required, but not both.
 
+## Outputs
+
+| Output             | Description                              |
+| ------------------ | ---------------------------------------- |
+| `gh-artifact-name` | Name of the uploaded GitHub artifact     |
+| `jf-build-id`      | Build ID used for the JFrog build-info   |
+| `jf-build-name`    | Build name used for the JFrog build-info |
+
 ## Example Usage
 
-**Note**: The examples below show the pattern for external consumers using tagged versions. Internal workflows in this repository use relative paths (e.g., `uses: ./.github/workflows/reusable_execute-build.yaml`) for development and testing.
+**Note**: The examples pin an external caller to a commit SHA with a semver comment. Workflows in this repository use a relative path (`uses: ./.github/workflows/reusable_execute-build.yaml`).
 
 ### Using inline build commands
 
@@ -64,7 +73,7 @@ on:
 
 jobs:
   build:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_execute-build.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_execute-build.yaml@<sha> # vX.Y.Z
     with:
       jf-project: my-project
       jf-build-name: my-app
@@ -73,7 +82,6 @@ jobs:
       gh-artifact-directory: dist
       gh-artifact-name: my-build-artifacts
       gh-retention-days: 7
-      gh-workflows-ref: v3.2.0 # Should match the version in your 'uses:' line
       dry-run: false
 ```
 
@@ -82,7 +90,7 @@ jobs:
 ```yaml
 jobs:
   build:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_execute-build.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_execute-build.yaml@<sha> # vX.Y.Z
     with:
       jf-project: my-project
       jf-build-name: my-app
@@ -91,13 +99,8 @@ jobs:
       gh-artifact-directory: dist
       gh-artifact-name: my-build-artifacts
       gh-retention-days: 7
-      gh-workflows-ref: v3.2.0 # Should match the version in your 'uses:' line
       dry-run: false
 ```
-
-## Required: gh-workflows-ref
-
-The `gh-workflows-ref` input is **required** and must match the version in your `uses:` line. See [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md) for details on this GitHub Actions limitation.
 
 ## Private source checkouts
 

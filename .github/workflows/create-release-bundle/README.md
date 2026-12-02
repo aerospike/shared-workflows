@@ -6,7 +6,6 @@
 
 | Input                              | Description                                                                                                                                                           | Required | Default                         |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------- |
-| `gh-workflows-ref`                 | shared-workflows ref. Must match the ref in your `uses:` line, see [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md)                                | Yes      | -                               |
 | `jf-build-names`                   | Comma-separated `build-name:build-number` pairs. See [Build names and numbers](#build-names-and-numbers)                                                              | Yes      | -                               |
 | `jf-bundle-name`                   | Release bundle name                                                                                                                                                   | Yes      | -                               |
 | `jf-project`                       | JFrog project key                                                                                                                                                     | Yes      | -                               |
@@ -15,6 +14,7 @@
 | `dry-run`                          | Print the JFrog commands without running them                                                                                                                         | No       | `false`                         |
 | `gh-bundle-metadata-artifact-name` | GitHub artifact holding `.maven-bundle-metadata.json` (e.g. the `reusable_deploy-artifacts` output `bundle-metadata-artifact-name`). Overrides `bundle-metadata-path` | No       | _(empty)_                       |
 | `gh-checkout-path`                 | Directory to check out shared-workflows into                                                                                                                          | No       | `shared-workflows`              |
+| `gh-workflows-ref`                 | Deprecated and ignored. Will be removed in a future release.                                                                                                          | No       | -                               |
 | `jf-bundle-revision`               | Appended to `version` to form the bundle version. See [Bundle revisions](#bundle-revisions)                                                                           | No       | _(empty)_                       |
 | `jf-url`                           | JFrog URL                                                                                                                                                             | No       | `https://artifact.aerospike.io` |
 | `oidc-audience`                    | OIDC audience                                                                                                                                                         | No       | `aerospike`                     |
@@ -54,7 +54,6 @@ jobs:
     needs: [artifacts, image]
     uses: aerospike/shared-workflows/.github/workflows/reusable_create-release-bundle.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: <sha>
       jf-project: database
       jf-build-names: >-
         ${{ needs.artifacts.outputs.jf-build-name }}:${{ needs.artifacts.outputs.jf-build-id }},${{ needs.image.outputs.jf-build-name }}:${{ needs.image.outputs.jf-build-id }}

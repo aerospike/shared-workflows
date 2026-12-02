@@ -80,9 +80,10 @@ permissions:
 
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0 # Must match @v3.2.0 above
+      oidc-provider-name: gh-aerospike
+      oidc-audience: aerospike
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -129,7 +130,7 @@ Notes:
 - **Windows signing** is optional. Set `sign-windows: true` and provide the SSL.com eSigner secrets to enable Authenticode signing of `.exe`, `.msi`, and `.msix` files. Windows signing runs after Mac signing and before GPG signing. See [sign-win-artifacts README](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/sign-win-artifacts/README.md) for secret setup.
 - **Java/Maven:** Set `setup-java: true` to have Java installed before your build script runs. Optionally set `java-version` (default `"21"`), `java-distribution` (default `temurin`), and `java-cache` (default `maven`). Matrix entries can override all four fields per build.
 - **JAR artifacts:** Use `jar-group-id` to provide a Maven group ID fallback when the JAR metadata doesn't include one.
-- **Python/PyPI:** Set `setup-python: true` to install Python and build tools (`build`, `twine`) before your build script runs. Optionally set `python-version` (default `"3.12"`). The deploy stage auto-detects `.whl` and `.tar.gz` sdist files and routes them to the appropriate PyPI repository. Matrix entries can override `setup-python` and `python-version` per build.
+- **Python/PyPI:** Set `setup-python: true` to install Python and the `build` package before your build script runs. Optionally set `python-version` (default `"3.12"`). The deploy stage auto-detects `.whl` and `.tar.gz` sdist files and routes them to the appropriate PyPI repository. Matrix entries can override `setup-python` and `python-version` per build.
 - **Go modules:** The deploy stage auto-detects Go module `.zip` archives (those containing `module@version/go.mod`) and routes them to the Go repository. At upload time, it extracts the `.mod` file and generates a `.info` JSON following the [GOPROXY protocol](https://go.dev/ref/mod#goproxy-protocol). No special setup inputs are needed. Your build script should produce a Go module zip with the standard `module@version/` prefix layout.
 - **Helm charts:** Set `setup-helm: true` (and optionally `helm-version`, default `latest`) to install the Helm CLI before the build script runs. Matrix entries can override per build. The deploy stage auto-detects packaged Helm chart `.tgz` files (those containing `<chart>/Chart.yaml` with `apiVersion`, `name`, and `version`) and routes them to the project's classic Helm repository (`{project}-helm-dev-local`). Build script runs `helm package`; deploy ingests the resulting `.tgz`. JFrog auto-generates `index.yaml` from uploaded charts, so consumers `helm repo add` the repo URL and `helm install` from it. Signing is automatic: `sign-artifacts` produces a helm-native `.prov` (GPG-clearsigned Chart.yaml plus the chart's sha256) for every chart, and the `.prov` rides alongside the chart through deploy. Build scripts should use plain `helm package` (no `--sign`). See [artifacts-cicd README](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/artifacts-cicd/README.md) for the full Helm section including chart-testing pointers.
 - **NuGet:** The deploy stage auto-detects `.nupkg` and `.snupkg` packages (validated via the embedded `.nuspec`) and routes them to the project's NuGet repository (`{project}-nuget-dev-local`). NuGet packages are signed with SSL.com eSigner rather than GPG; set `nuget-environment` to choose the eSigner signing environment (default `PROD`). No special setup input is required.
@@ -143,9 +144,10 @@ To sign and notarize macOS artifacts (.pkg, .dmg, Mach-O binaries), add the `sig
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
+      oidc-provider-name: gh-aerospike
+      oidc-audience: aerospike
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -173,7 +175,7 @@ jobs:
 
 The pipeline runs platform signing before GPG signing: `collect -> sign-mac -> sign-windows -> sign (GPG) -> deploy`. Apple and Authenticode signing modify files in place, while GPG creates detached `.asc` signatures. Running Mac and Windows signing first ensures the GPG signatures match the final file contents.
 
-Required secrets (set at org or repo level): `APPLE_APPLICATION_CERT`, `APPLE_CERT_PASSWORD`, `APPLE_ID`, `APPLE_INSTALLER_CERT`, `APPLE_NOTARIZATION_PASSWORD`, `APPLE_TEAM_ID`. See the [sign-mac-artifacts README](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/sign-mac-artifacts/README.md) for setup instructions.
+Signing uses these secrets, set at org or repo level: `APPLE_APPLICATION_CERT`, `APPLE_ID`, `APPLE_INSTALLER_CERT`, `APPLE_NOTARIZATION_PASSWORD` and `APPLE_TEAM_ID`, plus `APPLE_CERT_PASSWORD` when the `.p12` is encrypted. See the [sign-mac-artifacts README](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/sign-mac-artifacts/README.md) for setup instructions.
 
 ### Windows signing (optional)
 
@@ -182,9 +184,10 @@ To Authenticode-sign Windows executables (.exe, .msi, .msix) via SSL.com eSigner
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
+      oidc-provider-name: gh-aerospike
+      oidc-audience: aerospike
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -256,15 +259,18 @@ Matrix entries can override these per-build settings:
 - `java-cache`
 - `setup-python`
 - `python-version`
+- `setup-helm`
+- `helm-version`
 
 Precedence is always: **matrix entry override → workflow input defaults**.
 
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
+      oidc-provider-name: gh-aerospike
+      oidc-audience: aerospike
       jf-project: my-project
       jf-build-name: my-app
       version: 1.2.3
@@ -341,9 +347,10 @@ Go modules are source-only zip archives. Since Go has no built-in packaging comm
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
+      oidc-provider-name: gh-aerospike
+      oidc-audience: aerospike
       jf-project: my-project
       jf-build-name: my-gomod
       version: 1.2.3
@@ -369,9 +376,10 @@ Helm charts use `helm package` in the build script. The sign stage automatically
 ```yaml
 jobs:
   ci:
-    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@v3.2.0
+    uses: aerospike/shared-workflows/.github/workflows/reusable_artifacts-cicd.yaml@<sha> # vX.Y.Z
     with:
-      gh-workflows-ref: v3.2.0
+      oidc-provider-name: gh-aerospike
+      oidc-audience: aerospike
       jf-project: my-project
       jf-build-name: my-chart
       version: 1.2.3
@@ -402,16 +410,12 @@ For chart linting and unit tests in PRs, run [chart-testing (`ct`)](https://gith
 
 ---
 
-See [Why gh-workflows-ref is required](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/why-gh-workflows-ref.md) for details on this GitHub Actions limitation.
-
----
-
 ## Troubleshooting tips
 
 - **Deploy fails on "Upload Maven bundle metadata"** → check the step log: either no `.maven-bundle-metadata.json` was produced, or structuring failed earlier in the job.
 - **Create-release-bundle fails on "Download Maven bundle metadata artifact"** → confirm deploy actually uploaded it (its `bundle-metadata-available` output is `true`) and that `gh-bundle-metadata-artifact-name` matches deploy's `bundle-metadata-artifact-name` output.
 - **Deploy fails (auth)** → confirm GitHub→JFrog **OIDC** trust/policy is configured and that the workflow's identity has deploy permission to the target project/repo. (example mistakes often around wrong audience or incorrect token permissions)
-- **Docker push fails** → ensure `tag` includes the full registry path (e.g., `artifact.aerospike.io/project-docker-dev-local/image:tag`). Verify JFrog registry permissions and OIDC authentication.
+- **Docker push fails** → check that `jf-project` and `repo-scope` name an existing Docker repository (the registry is `{jf-registry-base}/{jf-project}{repo-scope}`), then verify JFrog permissions and OIDC authentication.
 - **Bundle issues** → see the troubleshooting section in [Release Bundles](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/release-bundles.md#troubleshooting).
 
 ---

@@ -69,7 +69,6 @@ jobs:
     if: needs.guard.outputs.proceed == 'true'
     uses: ./.github/workflows/reusable_notify-slack.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       message-type: ${{ inputs.message-type }}
       title: Integration test notification
       subtitle: ${{ inputs.message-type }} from test_notify-slack-integration.yaml
@@ -98,7 +97,6 @@ jobs:
     if: needs.guard.outputs.proceed != 'true'
     uses: ./.github/workflows/reusable_notify-slack.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       message-type: ${{ inputs.message-type }}
       title: Integration test notification (dry-run)
       subtitle: ${{ inputs.message-type }} from test_notify-slack-integration.yaml

@@ -61,14 +61,12 @@ jobs:
     with:
       gh-unsigned-artifacts: composable-minimal-fixtures
       gh-artifact-name: signed-composable-minimal
-      gh-workflows-ref: ${{ github.sha }}
 
   deploy:
     if: github.actor != 'dependabot[bot]'
     needs: sign
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       gh-checkout-path: .
       gh-artifact-name: signed-composable-minimal
       gh-upload-bundle-metadata: false
@@ -86,7 +84,6 @@ jobs:
     needs: deploy
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: composable-minimal-permissions:v1.0.0-composable-minimal
       jf-bundle-name: composable-minimal-test

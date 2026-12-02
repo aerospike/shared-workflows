@@ -100,10 +100,9 @@ Deploy parent:     {run_id}-{run_attempt}
 ```yaml
 sign-mac:
   needs: collect
-  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-mac-artifacts.yaml@v3.2.0
+  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-mac-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
-    gh-workflows-ref: v3.2.0
     signing-identity: "Developer ID Application: Aerospike, Inc. (22224RFU67)"
     installer-identity: "Developer ID Installer: Aerospike, Inc. (22224RFU67)"
     artifact-glob: "*.pkg"
@@ -118,14 +117,14 @@ sign-mac:
 sign:
   needs: [collect, sign-mac]
   if: always() && !cancelled() && !failure()
-  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@v3.2.0
+  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
-    gh-workflows-ref: v3.2.0
   secrets:
     gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
     gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
     gpg-key-pass: ${{ secrets.GPG_PASS }}
+  secrets: inherit
 ```
 
 The `if: always() && !cancelled() && !failure()` on the GPG sign job ensures it runs even when `sign-mac` is skipped (a skipped needed job would otherwise silently skip the downstream job too).
@@ -135,10 +134,9 @@ The `if: always() && !cancelled() && !failure()` on the GPG sign job ensures it 
 ```yaml
 sign-windows:
   needs: collect
-  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-win-artifacts.yaml@v3.2.0
+  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-win-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
-    gh-workflows-ref: v3.2.0
     runs-on: windows-2025
     artifact-glob: "*.exe,*.msi,*.msix"
     signing-identity: "My Product Inc." # Optional display name
@@ -151,14 +149,14 @@ sign-windows:
 sign:
   needs: [collect, sign-mac, sign-windows]
   if: always() && !cancelled() && !failure()
-  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@v3.2.0
+  uses: aerospike/shared-workflows/.github/workflows/reusable_sign-artifacts.yaml@<sha> # vX.Y.Z
   with:
     gh-unsigned-artifacts: build-artifacts
-    gh-workflows-ref: v3.2.0
   secrets:
     gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
     gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
     gpg-key-pass: ${{ secrets.GPG_PASS }}
+  secrets: inherit
 ```
 
 See [example_win-signing.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_win-signing.yaml) for a full Windows-signing pipeline.
@@ -213,12 +211,7 @@ At Aerospike, release bundles are the only way artifacts are promoted between en
 ## Full examples
 
 - [example_composable-matrix.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_composable-matrix.yaml): multi-ecosystem matrix builds (DEB/RPM, npm, Java, Python, Go, Helm) with custom test step, release bundle lifecycle, and promotion
-- [example_win-signing.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_win-signing.yaml): Windows Authenticode signing wired into a composable pipeline
 - [example_expanded-integration.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_expanded-integration.yaml): exhaustive composable showcase with custom packaging and downstream artifact consumption
-
----
-
-See [Why gh-workflows-ref is required](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/why-gh-workflows-ref.md) for details on this GitHub Actions limitation.
 
 ---
 
@@ -227,7 +220,7 @@ See [Why gh-workflows-ref is required](https://github.com/aerospike/shared-workf
 - **Deploy fails on "Upload Maven bundle metadata"** → check the step log: either no `.maven-bundle-metadata.json` was produced, or structuring failed earlier in the job.
 - **Create-release-bundle fails on "Download Maven bundle metadata artifact"** → confirm deploy actually uploaded it (its `bundle-metadata-available` output is `true`) and that `gh-bundle-metadata-artifact-name` matches deploy's `bundle-metadata-artifact-name` output.
 - **Deploy fails (auth)** → confirm GitHub→JFrog **OIDC** trust/policy is configured and that the workflow's identity has deploy permission to the target project/repo. Common mistakes: wrong audience or incorrect token permissions.
-- **Docker push fails** → ensure `tag` includes the full registry path (e.g., `artifact.aerospike.io/project-docker-dev-local/image:tag`). Verify JFrog registry permissions and OIDC authentication.
+- **Docker push fails** → check that `jf-project` and `repo-scope` name an existing Docker repository (the registry is `{jf-registry-base}/{jf-project}{repo-scope}`), then verify JFrog permissions and OIDC authentication.
 - **Bundle issues** → see the troubleshooting section in [Release Bundles](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/docs/release-bundles.md#troubleshooting).
 
 ---

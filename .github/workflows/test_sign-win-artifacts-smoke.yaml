@@ -46,7 +46,6 @@ jobs:
     uses: ./.github/workflows/reusable_sign-win-artifacts.yaml
     with:
       gh-unsigned-artifacts: build-artifacts
-      gh-workflows-ref: ${{ github.sha }}
       signing-identity: ${{ vars.WIN_SIGNING_PROGRAM_NAME }}
       artifact-glob: "*.exe"
       dry-run: false

@@ -1,9 +1,6 @@
 #!/usr/bin/env bats
 #
 # Rules for the gh-context-artifacts-json input.
-#
-# Do not move this script to a .sh file: a reusable workflow cannot check out
-# its own repository to reach one. See docs/why-gh-workflows-ref.md.
 
 WORKFLOW="${BATS_TEST_DIRNAME}/../../../reusable_docker-build-deploy.yaml"
 

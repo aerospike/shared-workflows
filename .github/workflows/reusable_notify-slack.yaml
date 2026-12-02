@@ -20,13 +20,6 @@ on:
         description: Slack channel ID (C…)
         required: true
         type: string
-      gh-workflows-ref:
-        description: |
-          Git reference for shared-workflows checkout. Should match the version in your 'uses:' line.
-          GitHub Actions doesn't expose the called workflow's ref, so this is required.
-          See: .github/workflows/docs/why-gh-workflows-ref.md
-        required: true
-        type: string
 
       # Optional inputs
       child-blocks:
@@ -49,6 +42,11 @@ on:
         required: false
         type: string
         default: shared-workflows
+      gh-workflows-ref:
+        description: Deprecated and ignored. Will be removed in a future release.
+        required: false
+        type: string
+        default: ""
       runs-on:
         description: Runner label for the notify job
         required: false
@@ -76,11 +74,26 @@ jobs:
         with:
           egress-policy: audit
 
+      - name: Verify shared-workflows commit
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          GH_WORKFLOWS_REF: ${{ inputs.gh-workflows-ref }}
+        run: |
+          if [[ -z $WORKFLOW_SHA || -z $WORKFLOW_REPOSITORY ]]; then
+            echo "::error::job.workflow_sha or job.workflow_repository is empty, so this workflow cannot check out its own commit of shared-workflows."
+            exit 1
+          fi
+          if [[ -n $GH_WORKFLOWS_REF ]]; then
+            echo "::warning::gh-workflows-ref is deprecated and ignored. Will be removed in a future release. Using ${WORKFLOW_REPOSITORY}@${WORKFLOW_SHA}."
+          fi
+
       - name: Checkout shared-workflows repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: aerospike/shared-workflows
-          ref: ${{ inputs.gh-workflows-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: ${{ inputs.gh-checkout-path }}
           sparse-checkout: |
             .github/actions/notify-slack
