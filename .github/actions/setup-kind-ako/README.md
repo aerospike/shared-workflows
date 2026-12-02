@@ -90,7 +90,9 @@ With `enable-tls: true`, the action generates a CA and a server certificate whos
 
 ## Private registries
 
-To pull a private `server-image`, log in to its registry before this action. If the runner's Docker config has an inline login for the registry in `server-image`, the action copies that login, and no other, into the `server-image-pull` secret in the `aerospike` namespace and sets `podSpec.imagePullSecrets` on the `AerospikeCluster`. An image with no registry host is looked up under Docker Hub, `https://index.docker.io/v1/`. With no login for that registry, the pull is anonymous.
+A `server-image` that names a registry host, such as `aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise:8.1.2.3`, is pulled on the runner with the runner's Docker login, saved, and loaded into every kind node before anything else is installed. Log in to that registry before this action; a login held by a credential helper works. AKO creates the server pods with `imagePullPolicy: IfNotPresent`, so the nodes pull nothing from the registry, and a token that expires during the job does not affect the pods.
+
+An image without a registry host, such as the default, is pulled from Docker Hub by the kind nodes.
 
 ```yaml
 permissions:
@@ -102,24 +104,23 @@ steps:
     id: jf
     uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
     env:
-      JF_URL: <jfrog-url>
+      JF_URL: https://aerospike.jfrog.io
     with:
       oidc-provider-name: <oidc-provider-name>
+      oidc-audience: <oidc-audience>
 
   - name: Docker login
     uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
     with:
-      registry: <registry-host>
+      registry: aerospike.jfrog.io
       username: ${{ steps.jf.outputs.oidc-user }}
       password: ${{ steps.jf.outputs.oidc-token }}
 
   - uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@<sha> # vX.Y.Z
     with:
       features-content: ${{ secrets.AEROSPIKE_FEATURE_KEY }}
-      server-image: <registry-host>/<repository>/aerospike-server-enterprise:<tag>
+      server-image: aerospike.jfrog.io/database-docker-virtual/aerospike-server-enterprise:8.1.2.3
 ```
-
-Use the same registry host in the login and in `server-image`. Only the server pods use the secret; AKO, cert-manager, and ingress-nginx pull their images without it. A short-lived token such as a JFrog OIDC token stops working when it expires, and a pod scheduled after that cannot pull. A login held by a credential helper instead of inline in the Docker config fails the `prepare` step, because the action copies only inline credentials.
 
 ## Tests
 
@@ -127,4 +128,4 @@ Use the same registry host in the login and in `server-image`. Only the server p
 bats .github/actions/setup-kind-ako/tests/
 ```
 
-`example_setup-kind-ako.yaml` runs the action on `workflow_dispatch`. It needs the `AES_FEATURES_CONF` secret.
+`example_setup-kind-ako.yaml` runs the action on pull requests that change it and on `workflow_dispatch`. It needs the `AES_FEATURES_CONF` secret. Its `jfrog-server-image` job also needs the `JFROG_OIDC_PROVIDER` and `JFROG_OIDC_AUDIENCE` variables and `id-token: write`.

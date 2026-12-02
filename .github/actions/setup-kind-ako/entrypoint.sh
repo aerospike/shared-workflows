@@ -27,6 +27,7 @@ TLS_NAME="aerospike-tls"
 AKO_NAMESPACE="ako"
 INGRESS_NAMESPACE="ingress-nginx"
 STARTUP_TIMEOUT=300
+KIND_CLUSTER_NAME="kind-ako"
 CERT_MANAGER_CHART_VERSION="v1.21.3"
 CERT_MANAGER_HELM_REPO="https://charts.jetstack.io"
 INGRESS_NGINX_CHART_VERSION="4.15.1"
@@ -35,7 +36,6 @@ ALTERNATE_ACCESS_LABEL="aerospike.com/configured-alternate-access-address"
 VERSION_PATTERN='[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'
 RESOLVED_AKO_VERSION=""
 ENDPOINT_NODE=""
-PULL_SECRET=""
 
 error() {
     echo "Error: ${1-}" >&2
@@ -58,20 +58,6 @@ apply_pinned_defaults() {
     AKO_HELM_REPO=${AKO_HELM_REPO:-$(yq "$ako | .repository" "$PINNED_CHARTS")}
 }
 
-server_image_login() {
-    local config="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
-    local host=${SERVER_IMAGE%%/*}
-    local key=https://index.docker.io/v1/
-    if [[ $SERVER_IMAGE == */* && ($host == *[.:]* || $host == localhost) ]]; then
-        key=$host
-    fi
-    [[ -f $config ]] || return 0
-    jq -e --arg key "$key" '.auths[$key]' "$config" >/dev/null 2>&1 || return 0
-    jq -e --arg key "$key" '(.auths[$key].auth // "") | length > 0' "$config" >/dev/null ||
-        error "the ${key} login in ${config} has no inline credentials; a credential helper may hold them, and this action copies only inline credentials"
-    jq -c --arg key "$key" '{auths: {($key): .auths[$key]}}' "$config"
-}
-
 cmd_prepare() {
     local password=${ADMIN_PASSWORD-}
     apply_pinned_defaults
@@ -79,7 +65,6 @@ cmd_prepare() {
     [[ $CLUSTER_SIZE =~ ^[1-8]$ ]] || error "cluster-size must be 1-8 (got: '$CLUSTER_SIZE')"
     [[ $SERVER_IMAGE =~ ^[A-Za-z0-9._:/-]+:[A-Za-z0-9._-]+$ ]] ||
         error "server-image must be repository:tag (got: '$SERVER_IMAGE')"
-    server_image_login >/dev/null
     [[ $ENABLE_TLS == true || $ENABLE_TLS == false ]] ||
         error "enable-tls must be true or false (got: '$ENABLE_TLS')"
     [[ $AKO_VERSION == latest || $AKO_VERSION =~ ^${VERSION_PATTERN}$ ]] ||
@@ -125,6 +110,17 @@ write_kind_config() {
         done
     } >"$WORK_DIR/kind-config.yaml"
     write_output kind-config "$WORK_DIR/kind-config.yaml"
+}
+
+# kind load docker-image fails with "content digest not found" when Docker uses the containerd image store.
+load_server_image() {
+    local host=${SERVER_IMAGE%%/*}
+    local archive="$WORK_DIR/server-image.tar"
+    [[ $SERVER_IMAGE == */* && ($host == *[.:]* || $host == localhost) ]] || return 0
+    docker pull "$SERVER_IMAGE"
+    docker image save --platform linux --output "$archive" "$SERVER_IMAGE"
+    kind load image-archive "$archive" --name "$KIND_CLUSTER_NAME"
+    rm -f "$archive"
 }
 
 prepare_node() {
@@ -221,9 +217,6 @@ render_cluster_manifest() {
     if [[ $MULTI_POD_PER_HOST == false ]]; then
         values+=(--set podSpec.multiPodPerHost=false)
     fi
-    if [[ -n $PULL_SECRET ]]; then
-        values+=(--set "podSpec.imagePullSecrets[0].name=${PULL_SECRET}")
-    fi
     helm template "$CLUSTER_NAME" aerospike/aerospike-cluster \
         --namespace "$CLUSTER_NAMESPACE" \
         --version "${CLUSTER_CHART_VERSION:-$RESOLVED_AKO_VERSION}" \
@@ -272,16 +265,6 @@ generate_tls() {
     openssl x509 -in "$dir/server.crt" -noout -subject -ext subjectAltName
 }
 
-create_pull_secret() {
-    local login
-    login=$(server_image_login)
-    [[ -n $login ]] || return 0
-    PULL_SECRET=server-image-pull
-    kubectl -n "$CLUSTER_NAMESPACE" create secret generic "$PULL_SECRET" \
-        --type=kubernetes.io/dockerconfigjson --from-file=.dockerconfigjson=/dev/stdin \
-        --dry-run=client -o yaml <<<"$login" | kubectl apply -f -
-}
-
 deploy_cluster() {
     local -a files=()
     printf '%s' "$FEATURES_CONTENT" >"$WORK_DIR/features.conf"
@@ -298,7 +281,6 @@ deploy_cluster() {
     kubectl -n "$CLUSTER_NAMESPACE" create secret generic auth-secret \
         --from-literal="password=${ADMIN_PASSWORD}" \
         --dry-run=client -o yaml | kubectl apply -f -
-    create_pull_secret
     render_cluster_manifest
     wait_for_webhook
     kubectl apply -f "$WORK_DIR/aerospike-cluster.yaml"
@@ -372,6 +354,7 @@ cmd_setup() {
     apply_pinned_defaults
     mkdir -p "$WORK_DIR"
     echo "::add-mask::${ADMIN_PASSWORD}"
+    run_group "Load the server image into kind" load_server_image
     run_group "Prepare the node and the endpoint hostname" prepare_node
     run_group "Install cert-manager and AKO" install_ako
     run_group "Apply AerospikeCluster" deploy_cluster
