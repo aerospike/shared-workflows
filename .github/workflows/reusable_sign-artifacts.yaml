@@ -171,6 +171,17 @@ jobs:
           gpg-private-key: ${{ secrets.gpg-private-key }}
           gpg-public-key: ${{ secrets.gpg-public-key }}
           gpg-key-pass: ${{ secrets.gpg-key-pass }}
+      - name: Install dpkg-sig
+        if: steps.gpg-signing.outputs.enabled == 'true'
+        env:
+          CHECKOUT_PATH: ${{ inputs.gh-checkout-path }}
+        run: |
+          set -euo pipefail
+          if find unsigned-artifacts -type f -name '*.deb' -print -quit | grep -q .; then
+            "$CHECKOUT_PATH/.github/workflows/sign-artifacts/install-dpkg-sig.sh"
+          else
+            echo "No .deb files to sign; skipping dpkg-sig install."
+          fi
       - name: Prepare NuGet signing
         if: steps.nuget-packages.outputs.count > 0
         run: |

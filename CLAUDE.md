@@ -105,7 +105,7 @@ The `reusable_artifacts-cicd.yaml` orchestrator runs 7 jobs. `sign-mac` and `sig
 
 - Downloads `build-artifacts` into `unsigned-artifacts/`
 - **NuGet separation**: `.nupkg` files are **moved** out to `unsigned-nuget-packages/` before GPG signing, signed separately via SSL.com eSigner -> output to `signed-artifacts/nuget/`
-- **GPG signing**: entrypoint copies `unsigned-artifacts/**/*` with `cp --parents` to `signed-artifacts/` (preserves `unsigned-artifacts/` prefix), then signs deb (`gpg`), rpm (`rpm --addsign`), and creates `.asc` for all files
+- **GPG signing**: entrypoint copies `unsigned-artifacts/**/*` with `cp --parents` to `signed-artifacts/` (preserves `unsigned-artifacts/` prefix), then embeds signatures in deb (`dpkg-sig --sign builder`, installed by `sign-artifacts/install-dpkg-sig.sh`) and rpm (`rpm --addsign`), and creates `.asc` for all files after embedding
 - Result structure: `signed-artifacts/unsigned-artifacts/{files}` + `signed-artifacts/nuget/{nupkg}`
 
 ### Deploy stage (`reusable_deploy-artifacts.yaml`)

@@ -175,6 +175,10 @@ for file in "$SIGNED_ARTIFACTS_DIR"/**/*; do
     fi
 done
 
+echo ""
+echo " Test 3b: DEB embedded and detached signatures"
+"$SCRIPT_DIR/verify-deb-signatures.sh" "$SIGNED_ARTIFACTS_DIR"
+
 # Test 4: Validate signatures
 echo ""
 echo " Test 4: Validating signatures"

@@ -73,6 +73,12 @@ jobs:
         with:
           name: test-fixtures
           path: test-fixtures
+      - name: Upload DEB fixtures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-fixtures-deb
+          path: test-fixtures/**/*.deb
+          if-no-files-found: error
   test-sign-workflow:
     if: github.actor != 'dependabot[bot]'
     uses: ./.github/workflows/reusable_sign-artifacts.yaml
@@ -88,6 +94,52 @@ jobs:
     with:
       # gh-checkout-path defaults to 'shared-workflows'
       gh-unsigned-artifacts: test-fixtures
+  # DEB-only input: the full fixture set would make a second SSL.com eSigner call for its .nupkg.
+  test-sign-workflow-noble:
+    if: github.actor != 'dependabot[bot]'
+    uses: ./.github/workflows/reusable_sign-artifacts.yaml
+    needs: upload-test-gh-artifacts
+    secrets:
+      gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
+      gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
+      gpg-key-pass: ${{ secrets.GPG_PASS }}
+    with:
+      gh-unsigned-artifacts: test-fixtures-deb
+      gh-artifact-name: signed-artifacts-deb-noble
+      runs-on: ubuntu-24.04
+  verify-deb-signatures:
+    if: github.actor != 'dependabot[bot]'
+    needs: [test-sign-workflow, test-sign-workflow-noble]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download artifacts signed on ubuntu-22.04
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.test-sign-workflow.outputs.gh-artifact-name }}
+          path: signed-jammy
+      - name: Download artifacts signed on ubuntu-24.04
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.test-sign-workflow-noble.outputs.gh-artifact-name }}
+          path: signed-noble
+      - name: Install dpkg-sig
+        run: .github/workflows/sign-artifacts/install-dpkg-sig.sh
+      - name: Import the signing public key
+        env:
+          GPG_PUBLIC_KEY: ${{ secrets.GPG_PUBLIC_KEY }}
+        run: printf '%b\n' "$GPG_PUBLIC_KEY" | gpg --batch --import
+      - name: Verify DEB signatures
+        run: |
+          set -euo pipefail
+          .github/workflows/sign-artifacts/verify-deb-signatures.sh signed-jammy
+          .github/workflows/sign-artifacts/verify-deb-signatures.sh signed-noble
   verify-nuget-signatures:
     if: github.actor != 'dependabot[bot]'
     needs: test-sign-workflow
@@ -130,7 +182,10 @@ jobs:
   run-tests:
     if: github.actor != 'dependabot[bot]'
     needs: test-sign-workflow
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -144,6 +199,8 @@ jobs:
         with:
           name: test-fixtures
           path: test-fixtures
+      - name: Install dpkg-sig
+        run: .github/workflows/sign-artifacts/install-dpkg-sig.sh
       - name: Test Entrypoint
         run: |
           .github/workflows/sign-artifacts/test-entrypoint.sh test-fixtures
@@ -156,6 +213,8 @@ jobs:
         changes,
         upload-test-gh-artifacts,
         test-sign-workflow,
+        test-sign-workflow-noble,
+        verify-deb-signatures,
         verify-nuget-signatures,
         run-tests,
       ]
