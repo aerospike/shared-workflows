@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Usage: verify-deb-signatures.sh <dir>
 # Needs dpkg-sig (install-dpkg-sig.sh) and the signing public key in the gpg keyring.
 set -euo pipefail
 
