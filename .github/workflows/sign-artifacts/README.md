@@ -5,7 +5,7 @@
 This reusable workflow signs every file in the `gh-unsigned-artifacts` artifact: GPG for `.deb`, `.rpm`, Helm charts and other files, SSL.com eSigner for `.nupkg`. It produces:
 
 - GPG detached signature (`.asc`) for generic files that pass through the GPG stage (e.g. `.jar`, Gradle `.module` metadata, `.zip`, plain tarballs)
-- Native signing for `.deb` and `.rpm` using `gpg` and `rpm --addsign`
+- Embedded signatures for `.deb` (`dpkg-sig --sign builder`, which adds a `_gpgbuilder` member) and `.rpm` (`rpm --addsign`), plus a detached `.asc` for each made after embedding. `dpkg-sig --verify` reports `BADSIG` for packages whose members are zstd-compressed, the `dpkg-deb` default on Ubuntu 22.04 and later, so build DEBs with `dpkg-deb -Z xz`.
 - Helm chart provenance (`.prov`) for packaged charts (`.tgz`/`.tar.gz` containing a `Chart.yaml`): a GPG-clearsigned message containing the chart's `Chart.yaml` plus a sha256 of the tarball, the same native format `helm package --sign` produces. The chart receives a `.prov` rather than a detached `.asc`, and consumers verify with `helm verify` or `helm install --verify`.
 
 **Not** GPG-signed here (same pattern as NuGet, which is moved out before GPG):

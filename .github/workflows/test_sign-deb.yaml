@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - .github/actions/setup-gpg/**
+      - .github/workflows/sign-artifacts/**
       - tests/**
       - .github/workflows/test_sign-deb.yaml
 permissions: read-all
@@ -32,24 +33,18 @@ jobs:
           gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}
           gpg-key-pass: ${{ secrets.GPG_PASS }}
 
-      - name: GPG sign deb # gpg sign and verify deb packages
+      - name: Install dpkg-sig
+        run: .github/workflows/sign-artifacts/install-dpkg-sig.sh
+
+      - name: Sign DEBs with the sign-artifacts entrypoint
         env:
           GPG_TTY: /dev/null
           HOME: /home/runner
           GNUPGHOME: /home/runner/.gnupg
-        run: |
-          # Ensure environment variables are exported
-          export HOME="${HOME}"
-          export GNUPGHOME="${GNUPGHOME}"
+        run: .github/workflows/sign-artifacts/entrypoint.sh 'tests/*.deb' signed
 
-          # Sign the package
-          for deb in tests/*.deb; do
-            gpg --batch --pinentry-mode loopback \
-                --passphrase-file "$GNUPGHOME/passphrase" \
-                --armor --detach-sign "$deb"
-          done
-
-          # Verify the signature
-          for deb in tests/*.deb; do
-            gpg --verify "${deb}.asc" "$deb"
-          done
+      - name: Verify embedded and detached signatures
+        env:
+          HOME: /home/runner
+          GNUPGHOME: /home/runner/.gnupg
+        run: .github/workflows/sign-artifacts/verify-deb-signatures.sh signed

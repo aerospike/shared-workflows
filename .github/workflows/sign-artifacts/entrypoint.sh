@@ -99,11 +99,16 @@ find "$TARGET_DIR" -type f | while read -r file; do
 
     ext="${file##*.}"
 
-    # Sign .deb files
+    # Embed the signature before the .asc step below, which must sign the final file.
     if [[ $ext == "deb" ]]; then
-        gpg --batch --pinentry-mode loopback --yes \
-            --passphrase-file "$GNUPGHOME/passphrase" \
-            --armor --detach-sign --output "$file.asc" "$file"
+        if ! command -v dpkg-sig &>/dev/null; then
+            echo "ERROR: dpkg-sig not found. Run sign-artifacts/install-dpkg-sig.sh first." >&2
+            exit 1
+        fi
+        echo "Signing DEB with dpkg-sig"
+        dpkg-sig --sign builder \
+            --gpg-options "--batch --pinentry-mode loopback --passphrase-file $GNUPGHOME/passphrase --quiet --digest-algo SHA256" \
+            "$file"
     fi
 
     # Sign .rpm files
