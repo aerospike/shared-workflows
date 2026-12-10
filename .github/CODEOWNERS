@@ -1,7 +1,7 @@
-# Default - dev-infra owns all files
-*   @aerospike/dev-infra
+# Default - delivery owns all files
+*   @aerospike/delivery
 
-/.github/gates/STAGE.json     @aerospike/dev-infra @aerospike/qe
-/.github/gates/PREVIEW.json   @aerospike/dev-infra @aerospike/product
-/.github/gates/PROD.json      @aerospike/dev-infra @aerospike/product @aerospike/seceng
-/.github/gates/INTERNAL.json  @aerospike/dev-infra @aerospike/product
+/.github/gates/STAGE.json     @aerospike/delivery
+/.github/gates/PREVIEW.json   @aerospike/delivery @aerospike/product
+/.github/gates/PROD.json      @aerospike/delivery @aerospike/product @aerospike/seceng
+/.github/gates/INTERNAL.json  @aerospike/delivery @aerospike/product
