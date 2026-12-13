@@ -32,6 +32,7 @@ jobs:
           TESTED_PATHS: >-
             ^\.github/workflows/reusable_deploy-artifacts\.yaml$
             ^\.github/workflows/deploy-artifacts/
+            ^\.github/actions/detect-artifacts/
             ^\.github/workflows/lib/
             ^tests/
             ^\.github/workflows/test_deploy-artifacts-workflow\.yaml$
