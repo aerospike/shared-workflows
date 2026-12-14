@@ -1,0 +1,156 @@
+name: Announce Discourse release
+
+on:
+  workflow_call:
+    inputs:
+      product:
+        description: Catalog key, for example tools, java-client, or connect-trino. A freeform name still uses the generic wording.
+        required: true
+        type: string
+      version:
+        description: Version text as it should appear, for example 4.8.1 or v3.1.0. For database-hotfix, separate versions with commas.
+        required: true
+        type: string
+      release-date:
+        description: Calendar date the software was released, YYYY-MM-DD. This is the date in the topic, not the day the workflow runs.
+        required: true
+        type: string
+      release-notes-url:
+        description: HTTPS URL of the release notes. For database-hotfix, one URL per version, in the same order, separated by spaces or commas.
+        required: true
+        type: string
+      dry-run:
+        description: Print the topic and do not post
+        required: false
+        type: boolean
+        default: false
+      allow-internal:
+        description: Post a product the procedure page marks Internal Only. Dry-run still previews those products when this is false.
+        required: false
+        type: boolean
+        default: false
+      category-id:
+        description: Discourse category id. 152 is Releases (Server, Client & Tools).
+        required: false
+        type: number
+        default: 152
+      api-username:
+        description: Discourse username that owns the API key. Falls back to the DISCOURSE_API_USERNAME variable.
+        required: false
+        type: string
+        default: ""
+      if-exists:
+        description: skip leaves an existing topic in place. fail stops the job.
+        required: false
+        type: string
+        default: skip
+      link-text:
+        description: Optional body link text. Default comes from the catalog, or "Aerospike <product> version <version>" when the product is not a key.
+        required: false
+        type: string
+        default: ""
+      title:
+        description: Optional title. Default comes from the catalog, or "Aerospike <product> <version> (Month D, YYYY)" when the product is not a key.
+        required: false
+        type: string
+        default: ""
+      discourse-base-url:
+        description: Discourse site origin
+        required: false
+        type: string
+        default: "https://discuss.aerospike.com"
+      gh-checkout-path:
+        description: Directory to checkout shared-workflows into
+        required: false
+        type: string
+        default: shared-workflows
+      runs-on:
+        description: Runner for the announce job
+        required: false
+        type: string
+        default: ubuntu-22.04
+    secrets:
+      DISCOURSE_API_KEY:
+        description: Single-user Discourse API key for the release bot. Required unless dry-run is true.
+        required: false
+    outputs:
+      topic-url:
+        description: URL of the created or existing topic. Empty when a dry run would create one.
+        value: ${{ jobs.announce.outputs.topic-url }}
+      topic-id:
+        description: Discourse topic id of the created or existing topic.
+        value: ${{ jobs.announce.outputs.topic-id }}
+      action:
+        description: created, skipped, or dry-run
+        value: ${{ jobs.announce.outputs.action }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discourse-release-${{ inputs.product }}-${{ inputs.version }}-${{ inputs.release-date }}
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      topic-url: ${{ steps.announce.outputs.topic-url }}
+      topic-id: ${{ steps.announce.outputs.topic-id }}
+      action: ${{ steps.announce.outputs.action }}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Verify shared-workflows commit
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+        run: |
+          if [[ -z $WORKFLOW_SHA || -z $WORKFLOW_REPOSITORY ]]; then
+            echo "::error::job.workflow_sha or job.workflow_repository is empty, so this workflow cannot check out its own commit of shared-workflows."
+            exit 1
+          fi
+
+      - name: Checkout shared-workflows repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: ${{ inputs.gh-checkout-path }}
+          fetch-depth: 1
+
+      - name: Announce release
+        id: announce
+        shell: bash
+        env:
+          PRODUCT: ${{ inputs.product }}
+          VERSION: ${{ inputs.version }}
+          RELEASE_DATE: ${{ inputs.release-date }}
+          RELEASE_NOTES_URL: ${{ inputs.release-notes-url }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          ALLOW_INTERNAL: ${{ inputs.allow-internal }}
+          CATEGORY_ID: ${{ inputs.category-id }}
+          DISCOURSE_API_USERNAME: ${{ inputs.api-username != '' && inputs.api-username || vars.DISCOURSE_API_USERNAME }}
+          IF_EXISTS: ${{ inputs.if-exists }}
+          LINK_TEXT: ${{ inputs.link-text }}
+          TITLE_OVERRIDE: ${{ inputs.title }}
+          DISCOURSE_BASE_URL: ${{ inputs.discourse-base-url }}
+          DISCOURSE_API_KEY: ${{ secrets.DISCOURSE_API_KEY }}
+          GH_CHECKOUT_PATH: ${{ inputs.gh-checkout-path }}
+          WORKSPACE: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          entrypoint="${WORKSPACE}/${GH_CHECKOUT_PATH}/.github/workflows/discourse-release-announce/entrypoint.sh"
+          if [[ ! -f $entrypoint ]]; then
+            echo "::error::entrypoint not found at $entrypoint"
+            exit 1
+          fi
+          chmod +x "$entrypoint"
+          "$entrypoint"

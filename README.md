@@ -106,6 +106,7 @@ For CI/CD pipelines, see the [CI/CD standard](.github/workflows/docs/CICD-standa
 | ---------------------------- | ----------------------------------------------- | -------------------------------------------------- |
 | `reusable_pr-hygiene.yml`    | PR title Jira check + commit message prepend    | [README](.github/workflows/pr-hygiene/README.md)   |
 | `reusable_anchore-scan.yaml` | Security scanning with GitHub Advanced Security | [README](.github/workflows/anchore-scan/README.md) |
+| `reusable_discourse-release-announce.yaml` | Post a release topic to the Discourse releases category | [README](.github/workflows/discourse-release-announce/README.md) |
 | `actions/setup-gpg`          | Composite action to configure GPG signing       | [README](.github/actions/setup-gpg/README.md)      |
 
 ## Usage

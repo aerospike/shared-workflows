@@ -1,0 +1,61 @@
+name: Example Discourse release announcement
+
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Catalog key, for example tools, java-client, or connect-trino
+        required: true
+        type: string
+      version:
+        description: Version text, for example 4.8.1 or v3.1.0. For database-hotfix, separate versions with commas.
+        required: true
+        type: string
+      release-date:
+        description: Release date (YYYY-MM-DD). This is the date written in the topic.
+        required: true
+        type: string
+      release-notes-url:
+        description: HTTPS URL of the release notes. For database-hotfix, one URL per version, in the same order, separated by spaces or commas.
+        required: true
+        type: string
+      dry-run:
+        description: Print the topic and do not post. Clear this to publish.
+        required: false
+        type: boolean
+        default: true
+      allow-internal:
+        description: Post a product marked Internal Only. Leave this unchecked for a dry-run preview.
+        required: false
+        type: boolean
+        default: false
+      if-exists:
+        description: What to do when that title is already in the category
+        required: false
+        type: choice
+        default: skip
+        options:
+          - skip
+          - fail
+      api-username:
+        description: Discourse bot username. Leave empty to use the DISCOURSE_API_USERNAME variable.
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    uses: ./.github/workflows/reusable_discourse-release-announce.yaml
+    with:
+      product: ${{ inputs.product }}
+      version: ${{ inputs.version }}
+      release-date: ${{ inputs.release-date }}
+      release-notes-url: ${{ inputs.release-notes-url }}
+      dry-run: ${{ inputs.dry-run }}
+      allow-internal: ${{ inputs.allow-internal }}
+      if-exists: ${{ inputs.if-exists }}
+      api-username: ${{ inputs.api-username != '' && inputs.api-username || vars.DISCOURSE_API_USERNAME }}
+    secrets: inherit

@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Stand-in for curl. Tests select a response with MOCK_MODE."""
+
+import json
+import os
+import sys
+import urllib.parse
+
+args = sys.argv[1:]
+out_path = ""
+url = ""
+data = ""
+headers = []
+previous = ""
+for arg in args:
+    if previous == "-o":
+        out_path = arg
+    elif previous == "-w":
+        pass
+    elif previous == "--data-binary":
+        data = arg
+    elif previous == "-H":
+        headers.append(arg)
+    elif arg.startswith("http://") or arg.startswith("https://"):
+        url = arg
+    previous = arg
+
+if not out_path:
+    print("mock curl: missing -o", file=sys.stderr)
+    sys.exit(2)
+
+log_path = os.environ.get("MOCK_LOG")
+if log_path:
+    with open(log_path, "a", encoding="utf-8") as handle:
+        handle.write(url + "\n")
+
+header_path = os.environ.get("MOCK_HEADERS")
+if header_path:
+    with open(header_path, "a", encoding="utf-8") as handle:
+        for header in headers:
+            handle.write(header + "\n")
+
+body_path = os.environ.get("MOCK_BODY")
+if body_path and data:
+    with open(body_path, "w", encoding="utf-8") as handle:
+        handle.write(data)
+
+mode = os.environ.get("MOCK_MODE", "empty")
+code = 200
+payload = {"topics": []}
+
+if "/search.json" in url:
+    decoded = urllib.parse.unquote_plus(url)
+    expected = os.environ.get("MOCK_TITLE", "")
+    if mode in ("exists", "fail-exists") and expected and f'"{expected}"' in decoded:
+        payload = {
+            "topics": [
+                {
+                    "id": 13145,
+                    "slug": "aerospike-connect-for-trino-4-8-0-october-21-2026",
+                    "title": expected,
+                    "category_id": 152,
+                }
+            ]
+        }
+elif "/posts.json" in url:
+    if mode == "forbidden":
+        code = 403
+        payload = {"errors": ["You are not permitted to view the requested resource."]}
+    elif mode == "external-taken":
+        code = 422
+        payload = {"errors": ["External id has already been taken"]}
+    else:
+        payload = {"topic_id": 14000, "topic_slug": "aerospike-example-1-0-0-december-9-2026"}
+elif "/t/external_id/" in url:
+    payload = {
+        "id": 14001,
+        "slug": "aerospike-example-already-posted",
+        "title": os.environ.get("MOCK_TITLE", ""),
+        "category_id": 152,
+    }
+else:
+    code = 404
+    payload = {"errors": [f"unexpected URL {url}"]}
+
+with open(out_path, "w", encoding="utf-8") as handle:
+    handle.write(json.dumps(payload))
+print(code)
