@@ -58,7 +58,12 @@ on:
         description: Discourse site origin
         required: false
         type: string
-        default: "https://discuss.aerospike.com"
+        default: https://discuss.aerospike.com
+      gh-workflows-ref:
+        description: Deprecated and ignored. Will be removed in a future release.
+        required: false
+        type: string
+        default: ""
       gh-checkout-path:
         description: Directory to checkout shared-workflows into
         required: false
@@ -112,10 +117,14 @@ jobs:
         env:
           WORKFLOW_SHA: ${{ job.workflow_sha }}
           WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          GH_WORKFLOWS_REF: ${{ inputs.gh-workflows-ref }}
         run: |
           if [[ -z $WORKFLOW_SHA || -z $WORKFLOW_REPOSITORY ]]; then
             echo "::error::job.workflow_sha or job.workflow_repository is empty, so this workflow cannot check out its own commit of shared-workflows."
             exit 1
+          fi
+          if [[ -n $GH_WORKFLOWS_REF ]]; then
+            echo "::warning::gh-workflows-ref is deprecated and ignored. Will be removed in a future release. Using ${WORKFLOW_REPOSITORY}@${WORKFLOW_SHA}."
           fi
 
       - name: Checkout shared-workflows repository

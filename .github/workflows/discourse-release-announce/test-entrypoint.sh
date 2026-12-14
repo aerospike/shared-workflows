@@ -71,13 +71,13 @@ run_case "$dir" \
     VERSION="4.8.0" \
     RELEASE_DATE="2026-10-21" \
     RELEASE_NOTES_URL="$TRINO_URL"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: $TRINO_TITLE" \
-    && contains "$dir/stdout" "Body: $TRINO_BODY" \
-    && contains "$dir/stdout" "Dry run: not posting." \
-    && contains "$dir/outputs" "action=dry-run" \
-    && contains "$dir/log" "/search.json" \
-    && excludes "$dir/log" "/posts.json"; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: $TRINO_TITLE" &&
+    contains "$dir/stdout" "Body: $TRINO_BODY" &&
+    contains "$dir/stdout" "Dry run: not posting." &&
+    contains "$dir/outputs" "action=dry-run" &&
+    contains "$dir/log" "/search.json" &&
+    excludes "$dir/log" "/posts.json"; then
     ok "trino dry-run"
 else
     bad "trino dry-run"
@@ -94,10 +94,10 @@ run_case "$dir" \
     VERSION="4.8.0" \
     RELEASE_DATE="2026-10-21" \
     RELEASE_NOTES_URL="$TRINO_URL"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Topic already exists; leaving it in place: https://discuss.aerospike.com/t/aerospike-connect-for-trino-4-8-0-october-21-2026/13145" \
-    && contains "$dir/outputs" "action=skipped" \
-    && excludes "$dir/log" "/posts.json"; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Topic already exists; leaving it in place: https://discuss.aerospike.com/t/aerospike-connect-for-trino-4-8-0-october-21-2026/13145" &&
+    contains "$dir/outputs" "action=skipped" &&
+    excludes "$dir/log" "/posts.json"; then
     ok "existing topic skipped"
 else
     bad "existing topic skipped"
@@ -117,9 +117,9 @@ run_case "$dir" \
     VERSION="4.8.0" \
     RELEASE_DATE="2026-10-21" \
     RELEASE_NOTES_URL="$TRINO_URL"
-if [[ $(status_of "$dir") -eq 1 ]] \
-    && contains "$dir/stderr" "already exists" \
-    && excludes "$dir/log" "/posts.json"; then
+if [[ $(status_of "$dir") -eq 1 ]] &&
+    contains "$dir/stderr" "already exists" &&
+    excludes "$dir/log" "/posts.json"; then
     ok "existing topic fails when asked"
 else
     bad "existing topic fails when asked"
@@ -137,15 +137,15 @@ run_case "$dir" \
     VERSION="1.0.0" \
     RELEASE_DATE="2026-12-09" \
     RELEASE_NOTES_URL="https://example.com/notes"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike Example 1.0.0 (December 9, 2026)" \
-    && contains "$dir/stdout" "Created https://discuss.aerospike.com/t/aerospike-example-1-0-0-december-9-2026/14000" \
-    && contains "$dir/outputs" "action=created" \
-    && contains "$dir/headers" "Api-Key: super-secret-discourse-key" \
-    && contains "$dir/headers" "Api-Username: release-announcement" \
-    && excludes "$dir/stdout" "super-secret-discourse-key" \
-    && excludes "$dir/stderr" "super-secret-discourse-key" \
-    && python3 -c '
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike Example 1.0.0 (December 9, 2026)" &&
+    contains "$dir/stdout" "Created https://discuss.aerospike.com/t/aerospike-example-1-0-0-december-9-2026/14000" &&
+    contains "$dir/outputs" "action=created" &&
+    contains "$dir/headers" "Api-Key: super-secret-discourse-key" &&
+    contains "$dir/headers" "Api-Username: release-announcement" &&
+    excludes "$dir/stdout" "super-secret-discourse-key" &&
+    excludes "$dir/stderr" "super-secret-discourse-key" &&
+    python3 -c '
 import json, sys
 body = json.load(open(sys.argv[1], encoding="utf-8"))
 assert body["title"] == "Aerospike Example 1.0.0 (December 9, 2026)"
@@ -154,8 +154,7 @@ assert body["category"] == 152
 assert body["external_id"].startswith("asrel-")
 assert len(body["external_id"]) == 38
 assert "super-secret-discourse-key" not in json.dumps(body)
-' "$dir/body"
-then
+' "$dir/body"; then
     ok "live post"
 else
     bad "live post"
@@ -178,8 +177,7 @@ import json, sys
 body = json.load(open(sys.argv[1], encoding="utf-8"))
 assert body["title"] == "Aerospike Database 8.2.0.2, 8.1.2.6 (November 20, 2026)"
 assert body["raw"].startswith("[Aerospike Database version 8.2.0.2, 8.1.2.6](")
-' "$dir/body"
-then
+' "$dir/body"; then
     ok "comma in version"
 else
     bad "comma in version"
@@ -195,9 +193,9 @@ run_case "$dir" \
     VERSION="1.0.0" \
     RELEASE_DATE="2026-12-09" \
     RELEASE_NOTES_URL="https://example.com/notes"
-if [[ $(status_of "$dir") -eq 1 ]] \
-    && contains "$dir/stderr" "DISCOURSE_API_KEY is not set" \
-    && excludes "$dir/log" "/posts.json"; then
+if [[ $(status_of "$dir") -eq 1 ]] &&
+    contains "$dir/stderr" "DISCOURSE_API_KEY is not set" &&
+    excludes "$dir/log" "/posts.json"; then
     ok "missing key"
 else
     bad "missing key"
@@ -214,9 +212,9 @@ run_case "$dir" \
     VERSION="1.0.0" \
     RELEASE_DATE="2026-12-09" \
     RELEASE_NOTES_URL="https://example.com/notes"
-if [[ $(status_of "$dir") -eq 1 ]] \
-    && contains "$dir/stderr" "API username is empty" \
-    && excludes "$dir/log" "/posts.json"; then
+if [[ $(status_of "$dir") -eq 1 ]] &&
+    contains "$dir/stderr" "API username is empty" &&
+    excludes "$dir/log" "/posts.json"; then
     ok "missing username"
 else
     bad "missing username"
@@ -254,10 +252,10 @@ run_case "$dir" \
     VERSION="1.0.0" \
     RELEASE_DATE="2026-12-09" \
     RELEASE_NOTES_URL="https://example.com/notes"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "https://discuss.aerospike.com/t/aerospike-example-already-posted/14001" \
-    && contains "$dir/outputs" "action=skipped" \
-    && contains "$dir/log" "/t/external_id/asrel-"; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "https://discuss.aerospike.com/t/aerospike-example-already-posted/14001" &&
+    contains "$dir/outputs" "action=skipped" &&
+    contains "$dir/log" "/t/external_id/asrel-"; then
     ok "idempotency key"
 else
     bad "idempotency key"
@@ -318,9 +316,9 @@ run_case "$dir" \
     RELEASE_NOTES_URL="https://github.com/aerospike/aerospike-client-rust/releases/tag/v3.1.0" \
     LINK_TEXT="Aerospike Rust client version v3.1.0" \
     TITLE_OVERRIDE="Aerospike Rust Client Release v3.1.0 (December 9, 2026)"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike Rust Client Release v3.1.0 (December 9, 2026)" \
-    && contains "$dir/stdout" "Body: [Aerospike Rust client version v3.1.0](https://github.com/aerospike/aerospike-client-rust/releases/tag/v3.1.0) was released on December 9, 2026."; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike Rust Client Release v3.1.0 (December 9, 2026)" &&
+    contains "$dir/stdout" "Body: [Aerospike Rust client version v3.1.0](https://github.com/aerospike/aerospike-client-rust/releases/tag/v3.1.0) was released on December 9, 2026."; then
     ok "title and link overrides"
 else
     bad "title and link overrides"
@@ -336,10 +334,10 @@ run_case "$dir" \
     VERSION="12.0.2" \
     RELEASE_DATE="2025-09-12" \
     RELEASE_NOTES_URL="https://aerospike.com/docs/database/tools/release-notes#tools-1202"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike Tools Release 12.0.2 (September 12, 2025)" \
-    && contains "$dir/stdout" "Body: [Aerospike Tools version 12.0.2](https://aerospike.com/docs/database/tools/release-notes#tools-1202) was released on September 12, 2025." \
-    && contains "$dir/stderr" "Catalog key: tools"; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike Tools Release 12.0.2 (September 12, 2025)" &&
+    contains "$dir/stdout" "Body: [Aerospike Tools version 12.0.2](https://aerospike.com/docs/database/tools/release-notes#tools-1202) was released on September 12, 2025." &&
+    contains "$dir/stderr" "Catalog key: tools"; then
     ok "tools catalog"
 else
     bad "tools catalog"
@@ -354,9 +352,9 @@ run_case "$dir" \
     VERSION="7.2.1" \
     RELEASE_DATE="2025-09-30" \
     RELEASE_NOTES_URL="https://example.com/c-client"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike C Client Release 7.2.1 (September 30, 2025)" \
-    && contains "$dir/stdout" "Body: [Aerospike C client version 7.2.1](https://example.com/c-client) was released on September 30, 2025."; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike C Client Release 7.2.1 (September 30, 2025)" &&
+    contains "$dir/stdout" "Body: [Aerospike C client version 7.2.1](https://example.com/c-client) was released on September 30, 2025."; then
     ok "c client catalog"
 else
     bad "c client catalog"
@@ -371,9 +369,9 @@ run_case "$dir" \
     VERSION="2.2.12" \
     RELEASE_DATE="2025-11-11" \
     RELEASE_NOTES_URL="https://example.com/elasticsearch"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike Connect for Elasticsearch Release 2.2.12 (November 11, 2025)" \
-    && contains "$dir/stdout" "Body: [Aerospike Connect for Elasticsearch Release 2.2.12](https://example.com/elasticsearch) was released on November 11, 2025."; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike Connect for Elasticsearch Release 2.2.12 (November 11, 2025)" &&
+    contains "$dir/stdout" "Body: [Aerospike Connect for Elasticsearch Release 2.2.12](https://example.com/elasticsearch) was released on November 11, 2025."; then
     ok "elasticsearch keeps Release in the link"
 else
     bad "elasticsearch keeps Release in the link"
@@ -388,9 +386,9 @@ run_case "$dir" \
     VERSION="1.0.1" \
     RELEASE_DATE="2021-04-21" \
     RELEASE_NOTES_URL="https://example.com/helm"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike Kubernetes Operator Helm Chart 1.0.1 & Aerospike Operator (Custom Resource) Helm Chart 1.0.1 (April 21, 2021)" \
-    && contains "$dir/stdout" "Body: [Aerospike Kubernetes Operator Helm Chart version 1.0.1 and Aerospike Operator (Custom Resource) Helm Chart version 1.0.1](https://example.com/helm) were released on April 21, 2021."; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike Kubernetes Operator Helm Chart 1.0.1 & Aerospike Operator (Custom Resource) Helm Chart 1.0.1 (April 21, 2021)" &&
+    contains "$dir/stdout" "Body: [Aerospike Kubernetes Operator Helm Chart version 1.0.1 and Aerospike Operator (Custom Resource) Helm Chart version 1.0.1](https://example.com/helm) were released on April 21, 2021."; then
     ok "helm charts use were"
 else
     bad "helm charts use were"
@@ -405,11 +403,11 @@ run_case "$dir" \
     VERSION="8.2.0" \
     RELEASE_DATE="2025-09-04" \
     RELEASE_NOTES_URL="https://example.com/csharp"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike C# Client Release 8.2.0 (September 4, 2025)" \
-    && contains "$dir/stdout" "Body: [Aerospike C# client version 8.2.0](https://example.com/csharp) was released on September 4, 2025." \
-    && contains "$dir/log" "Aerospike+C+Client" \
-    && excludes "$dir/log" "C%23"; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike C# Client Release 8.2.0 (September 4, 2025)" &&
+    contains "$dir/stdout" "Body: [Aerospike C# client version 8.2.0](https://example.com/csharp) was released on September 4, 2025." &&
+    contains "$dir/log" "Aerospike+C+Client" &&
+    excludes "$dir/log" "C%23"; then
     ok "csharp search"
 else
     bad "csharp search"
@@ -425,11 +423,11 @@ run_case "$dir" \
     VERSION="8.1.0.1, 7.0.0.26" \
     RELEASE_DATE="2025-09-15" \
     RELEASE_NOTES_URL="https://aerospike.com/docs/database/release/8-1-0-1/ https://aerospike.com/docs/database/release/7-0-0-26/"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike Database 7.0.0.26, 8.1.0.1 Hotfix Release (September 15, 2025)" \
-    && contains "$dir/stdout" "a 8.1.0.X version." \
-    && contains "$dir/stdout" "a 7.0.0.X version." \
-    && python3 -c '
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike Database 7.0.0.26, 8.1.0.1 Hotfix Release (September 15, 2025)" &&
+    contains "$dir/stdout" "a 8.1.0.X version." &&
+    contains "$dir/stdout" "a 7.0.0.X version." &&
+    python3 -c '
 import sys
 text = open(sys.argv[1], encoding="utf-8").read()
 body = text.split("Body: ", 1)[1].split("Idempotency key:", 1)[0]
@@ -438,8 +436,7 @@ assert first.startswith("[Aerospike Database 8.1.0.1]")
 assert "8-1-0-1" in first
 assert second.startswith("[Aerospike Database 7.0.0.26]")
 assert "7-0-0-26" in second
-' "$dir/stdout"
-then
+' "$dir/stdout"; then
     ok "database hotfix order"
 else
     bad "database hotfix order"
@@ -468,10 +465,10 @@ run_case "$dir" \
     VERSION="1.0.0" \
     RELEASE_DATE="2026-01-05" \
     RELEASE_NOTES_URL="https://example.com/backup-cli"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/stdout" "Title: Aerospike Backup CLI 1.0.0 (January 5, 2026)" \
-    && contains "$dir/stdout" "Dry run: not posting." \
-    && contains "$dir/stderr" "Internal Only"; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/stdout" "Title: Aerospike Backup CLI 1.0.0 (January 5, 2026)" &&
+    contains "$dir/stdout" "Dry run: not posting." &&
+    contains "$dir/stderr" "Internal Only"; then
     ok "internal dry-run"
 else
     bad "internal dry-run"
@@ -488,10 +485,10 @@ run_case "$dir" \
     RELEASE_NOTES_URL="https://example.com/backup-cli" \
     DISCOURSE_API_KEY="super-secret-discourse-key" \
     DISCOURSE_API_USERNAME="release-announcement"
-if [[ $(status_of "$dir") -eq 1 ]] \
-    && contains "$dir/stderr" "Refusing to post backup-cli" \
-    && excludes "$dir/log" "/posts.json" \
-    && excludes "$dir/log" "/search.json"; then
+if [[ $(status_of "$dir") -eq 1 ]] &&
+    contains "$dir/stderr" "Refusing to post backup-cli" &&
+    excludes "$dir/log" "/posts.json" &&
+    excludes "$dir/log" "/search.json"; then
     ok "internal live blocked"
 else
     bad "internal live blocked"
@@ -509,9 +506,9 @@ run_case "$dir" \
     RELEASE_NOTES_URL="https://example.com/backup-cli" \
     DISCOURSE_API_KEY="super-secret-discourse-key" \
     DISCOURSE_API_USERNAME="release-announcement"
-if [[ $(status_of "$dir") -eq 0 ]] \
-    && contains "$dir/log" "/posts.json" \
-    && contains "$dir/outputs" "action=created"; then
+if [[ $(status_of "$dir") -eq 0 ]] &&
+    contains "$dir/log" "/posts.json" &&
+    contains "$dir/outputs" "action=created"; then
     ok "internal allowed"
 else
     bad "internal allowed"

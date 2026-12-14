@@ -8,10 +8,10 @@ Wording comes from the release procedure (Confluence page 2539651303). Pass `pro
 
 `Connect for Trino` and `connect-trino` are the same key. That topic matches the one already on the forum, [Connect for Trino 4.8.0](https://discuss.aerospike.com/t/aerospike-connect-for-trino-4-8-0-october-21-2026/13145):
 
-| | Text |
-| --- | --- |
-| Title | `Aerospike Connect for Trino 4.8.0 (October 21, 2026)` |
-| Body | `[Aerospike Connect for Trino version 4.8.0](https://aerospike.com/docs/connectors/trino/release-notes/#connect-for-trino-480) was released on October 21, 2026.` |
+|       | Text                                                                                                                                                              |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title | `Aerospike Connect for Trino 4.8.0 (October 21, 2026)`                                                                                                            |
+| Body  | `[Aerospike Connect for Trino version 4.8.0](https://aerospike.com/docs/connectors/trino/release-notes/#connect-for-trino-480) was released on October 21, 2026.` |
 
 A name that is not a key still posts. The title is `Aerospike <product> <version> (Month D, YYYY)` and the link is `Aerospike <product> version <version>`. The log says the name is not a catalog key. `title` and `link-text` replace either phrase.
 
@@ -94,19 +94,19 @@ The workflow checks Discourse for the same title before it posts. A second run l
 
 ## Inputs
 
-| Input | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `product` | yes | | Catalog key, such as `tools` or `connect-trino`. A freeform name uses the generic wording. |
-| `version` | yes | | `4.8.1` or `v3.1.0`, copied as given. For `database-hotfix`, a comma-separated list. |
-| `release-date` | yes | | `YYYY-MM-DD` |
-| `release-notes-url` | yes | | `https` URL. For a hotfix, one URL per version, same order, separated by spaces or commas. |
-| `dry-run` | no | `false` | Print the topic and do not post. The manual form defaults this to `true`. |
-| `allow-internal` | no | `false` | Post a product marked Internal Only. |
-| `api-username` | no | `DISCOURSE_API_USERNAME` variable | Bot user that owns the API key |
-| `if-exists` | no | `skip` | `skip` or `fail` when the title is already in the category |
-| `link-text` | no | catalog phrase | Body link text. Ignored for a hotfix. |
-| `title` | no | catalog phrase | Title override |
-| `category-id` | no | `152` | Discourse category |
+| Input               | Required | Default                           | Purpose                                                                                    |
+| ------------------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
+| `product`           | yes      |                                   | Catalog key, such as `tools` or `connect-trino`. A freeform name uses the generic wording. |
+| `version`           | yes      |                                   | `4.8.1` or `v3.1.0`, copied as given. For `database-hotfix`, a comma-separated list.       |
+| `release-date`      | yes      |                                   | `YYYY-MM-DD`                                                                               |
+| `release-notes-url` | yes      |                                   | `https` URL. For a hotfix, one URL per version, same order, separated by spaces or commas. |
+| `dry-run`           | no       | `false`                           | Print the topic and do not post. The manual form defaults this to `true`.                  |
+| `allow-internal`    | no       | `false`                           | Post a product marked Internal Only.                                                       |
+| `api-username`      | no       | `DISCOURSE_API_USERNAME` variable | Bot user that owns the API key                                                             |
+| `if-exists`         | no       | `skip`                            | `skip` or `fail` when the title is already in the category                                 |
+| `link-text`         | no       | catalog phrase                    | Body link text. Ignored for a hotfix.                                                      |
+| `title`             | no       | catalog phrase                    | Title override                                                                             |
+| `category-id`       | no       | `152`                             | Discourse category                                                                         |
 
 Secret: `DISCOURSE_API_KEY`. A dry run does not need it.
 
@@ -114,15 +114,15 @@ Outputs: `topic-url`, `topic-id`, and `action` (`created`, `skipped`, or `dry-ru
 
 ## Files
 
-| File | Role |
-| --- | --- |
-| `reusable_discourse-release-announce.yaml` | `workflow_call` entry point |
-| `example_discourse-release-announce.yaml` | Manual form |
-| `test_discourse-release-announce.yaml` | Runs the offline tests on pull request |
-| `discourse-release-announce/entrypoint.sh` | Script the workflow runs |
-| `discourse-release-announce/announce.py` | Builds the topic and calls Discourse |
-| `discourse-release-announce/products.py` | Title and body phrases from the procedure page |
-| `discourse-release-announce/test-entrypoint.sh` | Offline tests (curl is mocked) |
+| File                                            | Role                                           |
+| ----------------------------------------------- | ---------------------------------------------- |
+| `reusable_discourse-release-announce.yaml`      | `workflow_call` entry point                    |
+| `example_discourse-release-announce.yaml`       | Manual form                                    |
+| `test_discourse-release-announce.yaml`          | Runs the offline tests on pull request         |
+| `discourse-release-announce/entrypoint.sh`      | Script the workflow runs                       |
+| `discourse-release-announce/announce.py`        | Builds the topic and calls Discourse           |
+| `discourse-release-announce/products.py`        | Title and body phrases from the procedure page |
+| `discourse-release-announce/test-entrypoint.sh` | Offline tests (curl is mocked)                 |
 
 ```bash
 bash .github/workflows/discourse-release-announce/test-entrypoint.sh

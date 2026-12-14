@@ -1,7 +1,7 @@
 name: Example Discourse release announcement
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: # checkov:skip=CKV_GHA_7:the manual form supplies the release fields; it is not a build parameter
     inputs:
       product:
         description: Catalog key, for example tools, java-client, or connect-trino
