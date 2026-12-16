@@ -62,7 +62,8 @@ show_help() {
     echo "  --include-repos <repos>    Semicolon-separated repos to include" >&2
     echo "  --exclude-repos <repos>    Semicolon-separated repos to exclude" >&2
     echo "  --supersede <reason>       Replace the versions at the stage that share a path with this" >&2
-    echo "                             one. DEV, TEST and STAGE only" >&2
+    echo "                             one. DEV, TEST and STAGE only. An empty reason records" >&2
+    echo '                             "Superseded by <version>"' >&2
     echo "  --dry-run                  Print the JFrog commands without running them" >&2
     echo "  --help                     Show this help" >&2
 }
@@ -248,7 +249,7 @@ main() {
     required=$(stage_requires "$TARGET_STAGE") ||
         error "unknown target stage: ${TARGET_STAGE}. Expected DEV, TEST, STAGE, PREVIEW, INTERNAL or PROD"
     if [[ $SUPERSEDE == "true" ]]; then
-        [[ -n $SUPERSEDE_REASON ]] || error "--supersede requires a reason"
+        SUPERSEDE_REASON="${SUPERSEDE_REASON:-Superseded by ${VERSION}}"
         case "$TARGET_STAGE" in
         PREVIEW | INTERNAL | PROD) error "a version at ${TARGET_STAGE} cannot be superseded. Ship the fix as a new version" ;;
         esac
