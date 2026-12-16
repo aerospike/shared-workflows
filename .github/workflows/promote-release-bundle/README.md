@@ -63,8 +63,11 @@ with:
   project, bundle, version and stage, so the reason and actor stay in JFrog.
 - Supersede is allowed at DEV, TEST and STAGE. A version past STAGE is released, and a fix ships as a
   new version.
-- `supersede-reason` and `gh-environment` are required. The workflow checks only that
-  `gh-environment` is set, so the environment must have required reviewers.
+- An earlier revision at DEV fails the rebuild's deploy before this workflow runs. Set `supersede` on
+  the deploy for that case. See
+  [Rebuilding a version held at DEV](../deploy-artifacts/README.md#rebuilding-a-version-held-at-dev).
+- `gh-environment` is required. The workflow checks only that it is set, so the environment must have
+  required reviewers. Without `supersede-reason`, the record says `Superseded by <version>`.
 - The caller's JFrog identity needs the `<project>-promotion` group from tf-artifactory, which grants
   the un-promote and the record write.
 - A run that stops after the un-promote and before the record is stored leaves the swap unrecorded.

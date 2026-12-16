@@ -64,6 +64,9 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 | `runs-on`                          | The runner to use                                                                                                                                                                                    | No       | `ubuntu-22.04`                  |
 | `gh-upload-bundle-metadata`        | When true and `structured_build_artifacts/.maven-bundle-metadata.json` exists after deploy, upload it as a workflow artifact for downstream jobs (e.g. release bundle annotate).                     | No       | `true`                          |
 | `gh-bundle-metadata-artifact-name` | GitHub artifact name for the uploaded `.maven-bundle-metadata.json`.                                                                                                                                 | No       | `bundle-metadata`               |
+| `jf-bundle-name`                   | Release bundle that this version is released under. Required with `supersede`.                                                                                                                       | No       | `""`                            |
+| `supersede`                        | Replace an earlier build of this version that holds its paths at DEV. Set it only on runs meant to rebuild a version. See [Rebuilding a version held at DEV](#rebuilding-a-version-held-at-dev).     | No       | `false`                         |
+| `supersede-reason`                 | Written to the supersede record. Empty records `Rebuild of <version>`.                                                                                                                               | No       | `""`                            |
 | `gh-workflows-ref`                 | Deprecated and ignored. Will be removed in a future release.                                                                                                                                         | No       | -                               |
 
 ## Outputs
@@ -257,6 +260,26 @@ deploy-artifacts/
     helpers/             # Test setup, command parsers, assertions
 ```
 
+## Rebuilding a version held at DEV
+
+A release bundle promoted to DEV protects its paths in the dev-local repositories, so a rebuild of the same version fails at upload with `The artifact <path> is protected by Release Bundle v2 <bundle>:<version>`. Set `supersede` and `jf-bundle-name` on the run that rebuilds the version:
+
+```yaml
+with:
+  jf-bundle-name: my-app
+  supersede: true
+  supersede-reason: Rebuilt with the fix for CVE-2026-1234
+```
+
+When JFrog refuses an upload, the workflow:
+
+- Removes the protecting version from DEV only if it is a version of `jf-bundle-name` named `<version>` or `<version>-<revision>`, its DEV promotion lists the refused path, and it is not at PREVIEW, INTERNAL or PROD. Otherwise it removes nothing and fails.
+- Leaves that version's later promotions and its bundle alone. Promote the new bundle with `supersede` to replace it at TEST or STAGE.
+- Stores a supersede record, without an attestation, in `release-evidence-local` under `evidence/supersede/<project>/<bundle>/<version>/DEV/`, and adds it to the run summary.
+- Clears the failed attempt's build-info and uploads again, up to three attempts in all.
+
+Without `supersede`, a rebuild of a version still at DEV fails, which catches a missed version bump. Once the rebuild uploads, the earlier version cannot return to DEV; it stays at its later stages and in its bundle.
+
 ## Permissions
 
 Callers grant:
@@ -267,4 +290,4 @@ permissions:
   id-token: write
 ```
 
-The JFrog OIDC provider named by `oidc-provider-name` needs an identity mapping that grants the caller's repository deploy permission on the target repositories.
+The JFrog OIDC provider named by `oidc-provider-name` needs an identity mapping that grants the caller's repository deploy permission on the target repositories. With `supersede`, the identity also needs the `<project>-promotion` group from tf-artifactory, which grants the removal from DEV and the record write.

@@ -114,6 +114,7 @@ The `reusable_artifacts-cicd.yaml` orchestrator runs 7 jobs. `sign-mac` and `sig
 - `structure_build_artifacts()` uses recursive `find build-artifacts -name "*.{ext}"` to discover files
 - Routes by extension: deb/rpm/jar/nupkg/snupkg each to their JFrog repo. Ambiguous archives (`.tgz`, `.tar.gz`, `.zip`) are content-detected (npm, pypi, go, helm) via `is_*` predicates in `type_detection.sh`. Anything that doesn't match falls back to generic.
 - Build-info aggregation: discovers child build-infos via AQL (`{metadata-build-id}*.json`), appends to parent build
+- With `supersede` and `jf-bundle-name`, an upload refused as `protected by Release Bundle v2 <bundle>:<version>` runs `deploy-artifacts/supersede-dev.sh`, which removes that earlier build from DEV after checking the lifecycle records, then the step clears the partial build-info and uploads again
 - After deploy, `detect_types.sh` may write `structured_build_artifacts/.maven-bundle-metadata.json`; the workflow can upload it as a GitHub artifact (outputs `bundle-metadata-artifact-name` / `bundle-metadata-available`) for `reusable_create-release-bundle.yaml` via `gh-bundle-metadata-artifact-name`.
 
 ## Running Tests

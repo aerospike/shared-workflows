@@ -60,6 +60,8 @@ Set `jf-bundle-revision` to give each build of a release its own bundle version.
 
 Use `reusable_promote-release-bundle.yaml`. It enforces the stage order above, and `gh-environment` lets a gate owner approve each promotion. At DEV, TEST and STAGE, `supersede` replaces an earlier revision of the same release and stores an attested record of the replacement. See [Promote Release Bundle](../promote-release-bundle/README.md).
 
+An earlier revision at DEV blocks the rebuild's deploy before any promotion runs. Set `supersede` and `jf-bundle-name` on the deploy instead. See [Rebuilding a version held at DEV](../deploy-artifacts/README.md#rebuilding-a-version-held-at-dev).
+
 The [promote-release-bundle composite action](https://github.com/aerospike/shared-workflows/blob/main/.github/actions/promote-release-bundle/README.md) skips the order check. Both take `include-repos` and `exclude-repos` (semicolon-separated target repositories, e.g. `my-project-deb-test-local;my-project-rpm-test-local`) to limit which repositories are promoted. With neither set, all repositories in the bundle are promoted.
 
 ### Deleting a bundle before re-deploy
@@ -102,7 +104,7 @@ Set `gh-upload-bundle-metadata: false` on deploy when the metadata handoff is no
 
 **Bundle creation fails otherwise**: confirm that your project permissions allow bundle creation. Bundle creation requires higher permissions than artifact upload.
 
-**Re-deploy fails with a permission error**: a promoted bundle locks its artifacts in the dev-local repos, so a re-run that uploads the same paths fails. If the bundle is promoted only to DEV, delete it first with `delete-release-bundle`, which is safe to run on every pipeline. If the bundle is promoted past DEV, the action refuses to delete it; deploy a new version instead.
+**Re-deploy fails with `is protected by Release Bundle v2`**: a bundle promoted to DEV locks its artifacts in the dev-local repos, so a re-run that uploads the same paths fails. A promotion to a later stage does not lock them. If the bundle is promoted only to DEV, delete it first with `delete-release-bundle`, which is safe to run on every pipeline. If it is also past DEV, set `supersede` on the deploy to remove it from DEV only. See [Rebuilding a version held at DEV](../deploy-artifacts/README.md#rebuilding-a-version-held-at-dev).
 
 ## References
 
