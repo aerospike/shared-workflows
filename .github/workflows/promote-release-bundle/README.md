@@ -41,6 +41,9 @@ Skipping DEV keeps the dev-local paths unlocked, so a rebuild of the same versio
 
 ## Supersede
 
+For the whole rebuild of a release, including an earlier revision at DEV, see
+[Rebuilding a release](../docs/release-bundles.md#rebuilding-a-release).
+
 A stage holds one artifact per path. When a rebuild of a release, a new bundle revision, goes to a
 stage that holds an earlier revision, JFrog refuses the path collision. Set `supersede` to replace
 the earlier revision:
@@ -63,9 +66,6 @@ with:
   project, bundle, version and stage, so the reason and actor stay in JFrog.
 - Supersede is allowed at DEV, TEST and STAGE. A version past STAGE is released, and a fix ships as a
   new version.
-- An earlier revision at DEV fails the rebuild's deploy before this workflow runs. Set `supersede` on
-  the deploy for that case. See
-  [Rebuilding a version held at DEV](../deploy-artifacts/README.md#rebuilding-a-version-held-at-dev).
 - `gh-environment` is required. The workflow checks only that it is set, so the environment must have
   required reviewers. Without `supersede-reason`, the record says `Superseded by <version>`.
 - The caller's JFrog identity needs the `<project>-promotion` group from tf-artifactory, which grants

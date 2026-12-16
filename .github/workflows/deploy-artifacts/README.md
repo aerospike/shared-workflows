@@ -262,23 +262,9 @@ deploy-artifacts/
 
 ## Rebuilding a version held at DEV
 
-A release bundle promoted to DEV protects its paths in the dev-local repositories, so a rebuild of the same version fails at upload with `The artifact <path> is protected by Release Bundle v2 <bundle>:<version>`. Set `supersede` and `jf-bundle-name` on the run that rebuilds the version:
+A bundle promoted to DEV locks its paths in the dev-local repositories, so deploying the same version again fails with `The artifact <path> is protected by Release Bundle v2 <bundle>:<version>`. With `jf-bundle-name` set and `supersede: true`, deploy removes that earlier build from DEV and uploads again. See [Rebuilding a release](../docs/release-bundles.md#rebuilding-a-release) for the whole flow.
 
-```yaml
-with:
-  jf-bundle-name: my-app
-  supersede: true
-  supersede-reason: Rebuilt with the fix for CVE-2026-1234
-```
-
-When JFrog refuses an upload, the workflow:
-
-- Removes the protecting version from DEV only if it is a version of `jf-bundle-name` named `<version>` or `<version>-<revision>`, its DEV promotion lists the refused path, and it is not at PREVIEW, INTERNAL or PROD. Otherwise it removes nothing and fails.
-- Leaves that version's later promotions and its bundle alone. Promote the new bundle with `supersede` to replace it at TEST or STAGE.
-- Stores a supersede record, without an attestation, in `release-evidence-local` under `evidence/supersede/<project>/<bundle>/<version>/DEV/`, and adds it to the run summary.
-- Clears the failed attempt's build-info and uploads again, up to three attempts in all.
-
-Without `supersede`, a rebuild of a version still at DEV fails, which catches a missed version bump. Once the rebuild uploads, the earlier version cannot return to DEV; it stays at its later stages and in its bundle.
+It removes nothing and fails unless the refusing version is `<version>` or `<version>-<revision>` of `jf-bundle-name`, its DEV promotion lists the refused path, and it is not at PREVIEW, INTERNAL or PROD. The earlier build keeps its later promotions until the new bundle is promoted with `supersede`. The removal is stored as a supersede record, without an attestation, under `release-evidence-local/evidence/supersede/<project>/<bundle>/<version>/DEV/` and shown in the run summary.
 
 ## Permissions
 

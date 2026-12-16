@@ -58,11 +58,37 @@ Set `jf-bundle-revision` to give each build of a release its own bundle version.
 
 ### Promoting a bundle
 
-Use `reusable_promote-release-bundle.yaml`. It enforces the stage order above, and `gh-environment` lets a gate owner approve each promotion. At DEV, TEST and STAGE, `supersede` replaces an earlier revision of the same release and stores an attested record of the replacement. See [Promote Release Bundle](../promote-release-bundle/README.md).
-
-An earlier revision at DEV blocks the rebuild's deploy before any promotion runs. Set `supersede` and `jf-bundle-name` on the deploy instead. See [Rebuilding a version held at DEV](../deploy-artifacts/README.md#rebuilding-a-version-held-at-dev).
+Use `reusable_promote-release-bundle.yaml`. It enforces the stage order above, and `gh-environment` lets a gate owner approve each promotion. See [Promote Release Bundle](../promote-release-bundle/README.md). To replace an earlier build of the same release, see [Rebuilding a release](#rebuilding-a-release).
 
 The [promote-release-bundle composite action](https://github.com/aerospike/shared-workflows/blob/main/.github/actions/promote-release-bundle/README.md) skips the order check. Both take `include-repos` and `exclude-repos` (semicolon-separated target repositories, e.g. `my-project-deb-test-local;my-project-rpm-test-local`) to limit which repositories are promoted. With neither set, all repositories in the bundle are promoted.
+
+### Rebuilding a release
+
+When a release needs a new build of the same version, for example after QE rejects the build at TEST, run the pipeline again with three settings:
+
+```yaml
+# rebuild: a workflow_dispatch input of the caller, true only when rebuilding
+
+# reusable_artifacts-cicd.yaml or reusable_deploy-artifacts.yaml
+jf-bundle-name: my-app
+supersede: ${{ inputs.rebuild }}
+
+# reusable_create-release-bundle.yaml
+jf-bundle-revision: auto
+
+# reusable_promote-release-bundle.yaml
+version: ${{ needs.create-release-bundle.outputs.bundle-version }}
+supersede: ${{ inputs.rebuild }}
+gh-environment: promote-test
+```
+
+On a rebuild run:
+
+1. Deploy removes the earlier build from DEV, so the new build can upload to the same paths.
+2. The new build gets its own bundle version, `<version>-<run_id>-<run_attempt>`.
+3. Promotion to TEST, once the environment's reviewers approve, replaces the earlier build there.
+
+Each replacement is stored as a supersede record in `release-evidence-local`. A version at PREVIEW, INTERNAL or PROD is never replaced; ship the fix as a new version. Set `supersede` only on runs meant to rebuild: without it, deploying a version that is already at DEV fails, which catches a missed version bump.
 
 ### Deleting a bundle before re-deploy
 
@@ -104,7 +130,7 @@ Set `gh-upload-bundle-metadata: false` on deploy when the metadata handoff is no
 
 **Bundle creation fails otherwise**: confirm that your project permissions allow bundle creation. Bundle creation requires higher permissions than artifact upload.
 
-**Re-deploy fails with `is protected by Release Bundle v2`**: a bundle promoted to DEV locks its artifacts in the dev-local repos, so a re-run that uploads the same paths fails. A promotion to a later stage does not lock them. If the bundle is promoted only to DEV, delete it first with `delete-release-bundle`, which is safe to run on every pipeline. If it is also past DEV, set `supersede` on the deploy to remove it from DEV only. See [Rebuilding a version held at DEV](../deploy-artifacts/README.md#rebuilding-a-version-held-at-dev).
+**Re-deploy fails with `is protected by Release Bundle v2`**: an earlier build of the version is at DEV, which locks its paths in the dev-local repos. See [Rebuilding a release](#rebuilding-a-release).
 
 ## References
 
