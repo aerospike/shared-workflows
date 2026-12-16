@@ -37,16 +37,13 @@ and their defaults are in `reusable_promote-release-bundle.yaml`.
   promotion. Give the environment required reviewers: GitHub creates a missing environment without
   any.
 
-Skipping DEV keeps the dev-local paths unlocked, so a rebuild of the same version can deploy again.
-
 ## Supersede
 
 For the whole rebuild of a release, including an earlier revision at DEV, see
 [Rebuilding a release](../docs/release-bundles.md#rebuilding-a-release).
 
-A stage holds one artifact per path. When a rebuild of a release, a new bundle revision, goes to a
-stage that holds an earlier revision, JFrog refuses the path collision. Set `supersede` to replace
-the earlier revision:
+JFrog refuses to promote a new bundle revision to a stage that holds an earlier revision of the same
+release because a stage holds one artifact per path. Set `supersede` to replace the earlier revision:
 
 ```yaml
 with:

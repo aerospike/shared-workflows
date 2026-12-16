@@ -83,8 +83,8 @@ on:
         default: false
       supersede-reason:
         description: |
-          Why the versions at the target stage are replaced. Written to the supersede record.
-          Empty records "Superseded by <version>".
+          Why the versions at the target stage are replaced. Written to the supersede record. When
+          empty, the record says "Superseded by <version>".
         required: false
         type: string
         default: ""

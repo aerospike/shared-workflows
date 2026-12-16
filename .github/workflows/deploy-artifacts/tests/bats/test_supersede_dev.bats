@@ -68,8 +68,7 @@ record_file() {
   find "$BATS_TEST_TMPDIR" -maxdepth 1 -name '*-1.2.3-DEV.json'
 }
 
-@test "removes the earlier build named by the refusal from DEV, then stores the record and summary" {
-  refused "$HELD" my-app:1.2.3
+@test "removes the earlier build from DEV and records the removal" {
   refused "$HELD" my-app:1.2.3
   promoted 1.2.3 DEV 100 "$HELD" test-generic-dev-local/my-app/1.2.3/app.tgz.asc
   promoted 1.2.3 TEST 101 test-generic-test-local/my-app/1.2.3/app.tgz
@@ -94,19 +93,15 @@ record_file() {
   jq -e '.replaced == ["1.2.3-41-1"] and .reason == "Rebuild of 1.2.3"' "$(record_file)"
 }
 
-@test "removes nothing when a refusal names another bundle or another version" {
-  refused "$HELD" other-app:1.2.3
-  promoted 1.2.3 DEV 100 "$HELD"
-  supersede_dev
-  [ "$status" -eq 1 ]
-  [[ $output == *"is held by release bundle other-app, not my-app"* ]]
-
-  : >"$LOG"
-  refused "$HELD" my-app:1.2.30
-  promoted 1.2.30 DEV 100 "$HELD"
-  supersede_dev
-  [ "$status" -eq 1 ]
-  [[ $output == *"my-app/1.2.30, which is not an earlier build of 1.2.3"* ]]
+@test "removes nothing when another bundle or another version holds the path" {
+  for case in "other-app:1.2.3|is held by release bundle other-app, not my-app" \
+    "my-app:1.2.30|my-app/1.2.30, which is not an earlier build of 1.2.3"; do
+    : >"$LOG"
+    refused "$HELD" "${case%%|*}"
+    supersede_dev
+    [ "$status" -eq 1 ]
+    [[ $output == *"${case#*|}"* ]]
+  done
   [ ! -s "$JF_CALLS" ]
 }
 
@@ -124,7 +119,7 @@ record_file() {
   [ ! -s "$JF_CALLS" ]
 }
 
-@test "removes nothing unless a DEV promotion of the version lists the refused path" {
+@test "removes nothing unless the promotion records confirm the path at DEV" {
   refused "$HELD" my-app:1.2.3
   promoted 1.2.3 DEV 100 test-generic-dev-local/my-app/1.2.3/other.tgz
   promoted 1.2.3 TEST 101 "$HELD"
@@ -139,7 +134,7 @@ record_file() {
   [ ! -s "$JF_CALLS" ]
 }
 
-@test "checks every refusal before removing any" {
+@test "removes nothing when any refusal fails a check" {
   refused "$HELD" my-app:1.2.3
   refused test-generic-dev-local/shared/tool.sh other-app:9.0.0
   promoted 1.2.3 DEV 100 "$HELD"
@@ -156,15 +151,18 @@ record_file() {
   [ ! -s "$JF_CALLS" ]
 }
 
-@test "fails without storing a record when the removal fails, and says so when the record cannot be stored" {
+@test "stores no record when the removal fails" {
   refused "$HELD" my-app:1.2.3
   promoted 1.2.3 DEV 100 "$HELD"
   JF_FAILS="release-bundle-delete-local" supersede_dev
   [ "$status" -eq 1 ]
   [[ $output == *"could not remove my-app/1.2.3 from DEV"* ]]
   [ "$(wc -l <"$JF_CALLS")" -eq 1 ]
+}
 
-  : >"$JF_CALLS"
+@test "fails when the record cannot be stored, and the run summary still shows the removal" {
+  refused "$HELD" my-app:1.2.3
+  promoted 1.2.3 DEV 100 "$HELD"
   JF_FAILS="rt upload" supersede_dev
   [ "$status" -eq 1 ]
   [[ $output == *"removed 1.2.3 from DEV but could not store the supersede record"* ]]

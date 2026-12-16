@@ -102,8 +102,8 @@ Promote the `bundle-version` output, not `version`.
 The revision does not change artifact paths. To rebuild a release whose earlier revision is already
 promoted, see [Rebuilding a release](../docs/release-bundles.md#rebuilding-a-release).
 
-Unset, the bundle version is `version` and the run logs a warning: a future release will default to
-`auto`.
+When `jf-bundle-revision` is unset, the bundle version is `version` and the run logs a warning that a
+future release will default to `auto`.
 
 ## Testing
 

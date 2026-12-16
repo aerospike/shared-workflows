@@ -31,24 +31,12 @@ echo "jf \$* project=\${JFROG_CLI_BUILD_PROJECT-}" >>"$CALLS"
 STUB
   chmod +x "${dir}/entrypoint.sh" "${dir}/supersede-dev.sh" "${BATS_TEST_TMPDIR}/bin/jf"
 
-  yq -r '.jobs.deploy.steps[] | select(.name == "Deploy Artifacts") | .run' "$WORKFLOW" |
-    sed -e "s|\${{ inputs.gh-checkout-path }}|${checkout}|g" \
-      -e 's/\${{ inputs.dry-run }}/false/g' \
-      -e 's/\${{ inputs.internal }}/false/g' \
-      -e 's/\${{ inputs.jar-group-id }}//g' \
-      -e 's/\${{ inputs.build-type }}//g' \
-      -e 's/\${{ inputs.jf-project }}/test/g' \
-      -e 's/\${{ inputs.jf-build-name }}/my-build/g' \
-      -e 's/\${{ inputs.version }}/1.2.3/g' \
-      -e 's/\${{ inputs.jf-build-id }}/42-1/g' \
-      -e 's/\${{ inputs.jf-metadata-build-id }}/42-1-metadata/g' >"${BATS_TEST_TMPDIR}/step.sh"
-  if grep -F '${{' "${BATS_TEST_TMPDIR}/step.sh"; then
-    echo "an expression in the step is not substituted"
-    return 1
-  fi
+  yq -r '.jobs.deploy.steps[] | select(.name == "Deploy Artifacts") | .run' "$WORKFLOW" >"${BATS_TEST_TMPDIR}/step.sh"
 
   export PATH="${BATS_TEST_TMPDIR}/bin:$PATH" RUNNER_TEMP="$BATS_TEST_TMPDIR" GITHUB_OUTPUT="${BATS_TEST_TMPDIR}/output"
-  export INPUT_CHECKOUT_PATH="$checkout" INPUT_PROJECT=test INPUT_BUILD_NAME=my-build INPUT_BUILD_ID=42-1 INPUT_VERSION=1.2.3
+  export INPUT_CHECKOUT_PATH="$checkout" INPUT_PROJECT=test INPUT_BUILD_NAME=my-build INPUT_BUILD_ID=42-1 \
+    INPUT_METADATA_BUILD_ID=42-1-metadata INPUT_VERSION=1.2.3 INPUT_DRY_RUN=false INPUT_INTERNAL=false \
+    INPUT_JAR_GROUP_ID="" INPUT_BUILD_TYPE=""
   export INPUT_BUNDLE_NAME=my-app INPUT_SUPERSEDE=true INPUT_SUPERSEDE_REASON=""
   : >"$GITHUB_OUTPUT"
 }
@@ -57,7 +45,7 @@ run_step() {
   run bash --noprofile --norc -eo pipefail "${BATS_TEST_TMPDIR}/step.sh"
 }
 
-@test "the step env leaves the entrypoint's argument variables unset" {
+@test "the step env does not set the entrypoint's positional argument names" {
   run yq -r '.jobs.deploy.steps[] | select(.name == "Deploy Artifacts") | .env | keys | .[]' "$WORKFLOW"
   [ "$status" -eq 0 ]
   [[ $output == *INPUT_PROJECT* ]]
@@ -90,7 +78,7 @@ entrypoint test my-build 1.2.3 42-1 42-1-metadata" ]
   grep -Fxq 'jf-build-id=42-1' "$GITHUB_OUTPUT"
 }
 
-@test "stops without deploying again when supersede-dev refuses" {
+@test "does not deploy again when supersede-dev.sh fails" {
   ENTRYPOINT_FAILS=1 SUPERSEDE_FAILS=1 run_step
   [ "$status" -eq 1 ]
   [ "$(grep -c '^entrypoint' "$CALLS")" -eq 1 ]

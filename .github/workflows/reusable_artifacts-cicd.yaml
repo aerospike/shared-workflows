@@ -153,12 +153,12 @@ on:
       supersede:
         description: |
           Let deploy replace an earlier build of this version that holds its paths at DEV. Set it only
-          on runs meant to rebuild a version. See reusable_deploy-artifacts.yaml.
+          on runs meant to rebuild a version. See deploy-artifacts/README.md.
         required: false
         type: boolean
         default: false
       supersede-reason:
-        description: Written to the supersede record. Empty records "Rebuild of <version>".
+        description: Reason written to the supersede record. When empty, the record says "Rebuild of <version>".
         required: false
         type: string
         default: ""

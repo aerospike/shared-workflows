@@ -30,7 +30,7 @@ CI/Build  ->  [DEV]  ->  TEST  ->  STAGE  ->  [PREVIEW]  ->  PROD
 
 DEV and PREVIEW, in brackets, are optional: a version can go from CI straight to TEST, and from STAGE straight to PROD. STAGE requires TEST, and PREVIEW, INTERNAL and PROD require STAGE.
 
-The release bundle is created after the build deploys to the dev-local repositories. From then on, the bundle carries all artifacts and metadata through the remaining promotion stages.
+The release bundle is created after the build deploys to the dev-local repositories. The bundle, with all its artifacts and metadata, is then promoted through the remaining stages.
 
 ## Using bundles in shared-workflows
 
@@ -58,13 +58,15 @@ Set `jf-bundle-revision` to give each build of a release its own bundle version.
 
 ### Promoting a bundle
 
-Use `reusable_promote-release-bundle.yaml`. It enforces the stage order above, and `gh-environment` lets a gate owner approve each promotion. See [Promote Release Bundle](../promote-release-bundle/README.md). To replace an earlier build of the same release, see [Rebuilding a release](#rebuilding-a-release).
+Use `reusable_promote-release-bundle.yaml`. It enforces the stage order above, and `gh-environment` lets a gate owner approve each promotion. See [Promote Release Bundle](../promote-release-bundle/README.md).
 
 The [promote-release-bundle composite action](https://github.com/aerospike/shared-workflows/blob/main/.github/actions/promote-release-bundle/README.md) skips the order check. Both take `include-repos` and `exclude-repos` (semicolon-separated target repositories, e.g. `my-project-deb-test-local;my-project-rpm-test-local`) to limit which repositories are promoted. With neither set, all repositories in the bundle are promoted.
 
+For a complete working example including promotion, see [example_composable-matrix.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_composable-matrix.yaml).
+
 ### Rebuilding a release
 
-When a release needs a new build of the same version, for example after QE rejects the build at TEST, run the pipeline again with three settings:
+When a release needs a new build of the same version, for example after QE rejects the build at TEST, run the pipeline again with these settings:
 
 ```yaml
 # rebuild: a workflow_dispatch input of the caller, true only when rebuilding
@@ -89,34 +91,6 @@ On a rebuild run:
 3. Promotion to TEST, once the environment's reviewers approve, replaces the earlier build there.
 
 Each replacement is stored as a supersede record in `release-evidence-local`. A version at PREVIEW, INTERNAL or PROD is never replaced; ship the fix as a new version. Set `supersede` only on runs meant to rebuild: without it, deploying a version that is already at DEV fails, which catches a missed version bump.
-
-### Deleting a bundle before re-deploy
-
-The `delete-release-bundle` composite action deletes a bundle version if it exists and outputs `existed`. It refuses when the version is promoted, or being promoted, to any stage other than DEV; a failed promotion does not count. Run it before deploy when a re-run would redeploy paths that a bundle at DEV has locked. `version` is the bundle version: with a revision, pass that revision's bundle version, not the release version.
-
-```yaml
-delete-existing-bundle:
-  runs-on: ubuntu-22.04
-  permissions:
-    contents: read
-    id-token: write
-  steps:
-    - name: Setup JFrog CLI
-      uses: step-security/setup-jfrog-cli@9d5fe0e81fc593a6c0c39bf83ad9a7b45587eed0 # v5.3.1
-      env:
-        JF_URL: https://artifact.aerospike.io
-        JF_PROJECT: my-project
-      with:
-        oidc-provider-name: gh-aerospike
-        oidc-audience: aerospike
-    - uses: aerospike/shared-workflows/.github/actions/delete-release-bundle@<sha> # vX.Y.Z
-      with:
-        bundle-name: my-release
-        version: 1.2.3
-        jf-project: my-project
-```
-
-For a complete working example including bundle deletion and promotion, see [example_composable-matrix.yaml](https://github.com/aerospike/shared-workflows/blob/main/.github/workflows/example_composable-matrix.yaml).
 
 ### Maven bundle metadata (multi-module / flattened layouts)
 

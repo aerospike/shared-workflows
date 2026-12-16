@@ -105,15 +105,14 @@ on:
         default: ""
       supersede:
         description: |
-          When JFrog refuses an upload because an earlier build of this version of jf-bundle-name
-          (version or version-<revision>) holds the path at DEV, remove that build from DEV, store a
-          supersede record and upload again. Never replaces a version at PREVIEW, INTERNAL or PROD.
-          Set it only on runs meant to rebuild a version. Needs the JFrog project's promotion group.
+          Replace an earlier build of this version that holds its paths at DEV, then upload again.
+          Never replaces a version at PREVIEW, INTERNAL or PROD. Set it only on runs that rebuild a
+          version. Needs the JFrog project's promotion group. See deploy-artifacts/README.md.
         required: false
         type: boolean
         default: false
       supersede-reason:
-        description: Written to the supersede record. Empty records "Rebuild of <version>".
+        description: Reason written to the supersede record. When empty, the record says "Rebuild of <version>".
         required: false
         type: string
         default: ""
@@ -265,57 +264,43 @@ jobs:
         env:
           INPUT_BUILD_ID: ${{ inputs.jf-build-id }}
           INPUT_BUILD_NAME: ${{ inputs.jf-build-name }}
+          INPUT_BUILD_TYPE: ${{ inputs.build-type }}
           INPUT_BUNDLE_NAME: ${{ inputs.jf-bundle-name }}
           INPUT_CHECKOUT_PATH: ${{ inputs.gh-checkout-path }}
+          INPUT_DRY_RUN: ${{ inputs.dry-run }}
+          INPUT_INTERNAL: ${{ inputs.internal }}
+          INPUT_JAR_GROUP_ID: ${{ inputs.jar-group-id }}
+          INPUT_METADATA_BUILD_ID: ${{ inputs.jf-metadata-build-id }}
           INPUT_PROJECT: ${{ inputs.jf-project }}
           INPUT_SUPERSEDE: ${{ inputs.supersede }}
           INPUT_SUPERSEDE_REASON: ${{ inputs.supersede-reason }}
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          entrypoint="${{ inputs.gh-checkout-path }}/.github/workflows/deploy-artifacts/entrypoint.sh"
+          entrypoint="${INPUT_CHECKOUT_PATH}/.github/workflows/deploy-artifacts/entrypoint.sh"
           chmod +x "$entrypoint"
-          dry_run_arg=""
-          if [ "${{ inputs.dry-run }}" = "true" ]; then
-            dry_run_arg="--dry-run"
+          args=("$INPUT_PROJECT" "$INPUT_BUILD_NAME" "$INPUT_VERSION" "$INPUT_BUILD_ID" "$INPUT_METADATA_BUILD_ID")
+          if [[ $INPUT_DRY_RUN == "true" ]]; then
+            args+=(--dry-run)
           fi
-
-          jar_group_id_arg=""
-          if [ -n "${{ inputs.jar-group-id }}" ]; then
-            jar_group_id_arg="--jar-group-id ${{ inputs.jar-group-id }}"
+          if [[ -n $INPUT_JAR_GROUP_ID ]]; then
+            args+=(--jar-group-id "$INPUT_JAR_GROUP_ID")
           fi
-
-          build_type_arg=""
-          if [ -n "${{ inputs.build-type }}" ]; then
-            build_type_arg="--build-type ${{ inputs.build-type }}"
+          if [[ -n $INPUT_BUILD_TYPE ]]; then
+            args+=(--build-type "$INPUT_BUILD_TYPE")
           fi
-
-          internal_arg=""
-          if [ "${{ inputs.internal }}" = "true" ]; then
-            internal_arg="--internal"
+          if [[ $INPUT_INTERNAL == "true" ]]; then
+            args+=(--internal)
           fi
-
-          deploy() {
-            "$entrypoint" \
-              "${{ inputs.jf-project }}" \
-              "${{ inputs.jf-build-name }}" \
-              "${{ inputs.version }}" \
-              "${{ inputs.jf-build-id }}" \
-              "${{ inputs.jf-metadata-build-id }}" \
-              $dry_run_arg \
-              $jar_group_id_arg \
-              $build_type_arg \
-              $internal_arg
-          }
 
           if [[ $INPUT_SUPERSEDE != "true" ]]; then
-            deploy
+            "$entrypoint" "${args[@]}"
           elif [[ -z $INPUT_BUNDLE_NAME ]]; then
             echo "::error::supersede requires jf-bundle-name"
             exit 1
           else
             log="${RUNNER_TEMP}/deploy.log"
             for attempt in 1 2 3; do
-              if deploy 2>&1 | tee "$log"; then
+              if "$entrypoint" "${args[@]}" 2>&1 | tee "$log"; then
                 break
               fi
               if ((attempt == 3)); then
@@ -328,7 +313,7 @@ jobs:
               JFROG_CLI_BUILD_PROJECT="$INPUT_PROJECT" jf rt build-clean "$INPUT_BUILD_NAME" "${INPUT_BUILD_ID}-artifacts"
             done
           fi
-          echo "jf-build-id=${{ inputs.jf-build-id }}" >> $GITHUB_OUTPUT
+          echo "jf-build-id=${INPUT_BUILD_ID}" >>"$GITHUB_OUTPUT"
 
       - name: Record bundle metadata artifact outputs
         id: bundle-metadata-state
