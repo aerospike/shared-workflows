@@ -37,13 +37,13 @@ and their defaults are in `reusable_promote-release-bundle.yaml`.
   promotion. Give the environment required reviewers: GitHub creates a missing environment without
   any.
 
-Skipping DEV keeps the dev-local paths unlocked, so a rebuild of the same version can deploy again.
-
 ## Supersede
 
-A stage holds one artifact per path. When a rebuild of a release, a new bundle revision, goes to a
-stage that holds an earlier revision, JFrog refuses the path collision. Set `supersede` to replace
-the earlier revision:
+For the whole rebuild of a release, including an earlier revision at DEV, see
+[Rebuilding a release](../docs/release-bundles.md#rebuilding-a-release).
+
+JFrog refuses to promote a new bundle revision to a stage that holds an earlier revision of the same
+release because a stage holds one artifact per path. Set `supersede` to replace the earlier revision:
 
 ```yaml
 with:
@@ -63,8 +63,8 @@ with:
   project, bundle, version and stage, so the reason and actor stay in JFrog.
 - Supersede is allowed at DEV, TEST and STAGE. A version past STAGE is released, and a fix ships as a
   new version.
-- `supersede-reason` and `gh-environment` are required. The workflow checks only that
-  `gh-environment` is set, so the environment must have required reviewers.
+- `gh-environment` is required. The workflow checks only that it is set, so the environment must have
+  required reviewers. Without `supersede-reason`, the record says `Superseded by <version>`.
 - The caller's JFrog identity needs the `<project>-promotion` group from tf-artifactory, which grants
   the un-promote and the record write.
 - A run that stops after the un-promote and before the record is stored leaves the swap unrecorded.

@@ -76,16 +76,22 @@ jf release-bundle-promote my-app 1.2.3 TEST --project=test" ]
     [ ! -s "$GITHUB_OUTPUT" ]
 }
 
-@test "refuses a supersede past STAGE or without a reason" {
+@test "refuses a supersede past STAGE" {
     for stage in PREVIEW INTERNAL PROD; do
         promote "$stage" --supersede "rebuilt"
         [ "$status" -eq 1 ]
         [[ $output == *"a version at ${stage} cannot be superseded"* ]]
     done
-    promote TEST --supersede ""
-    [ "$status" -eq 1 ]
-    [[ $output == *"--supersede requires a reason"* ]]
     [ ! -s "$JF_CALLS" ]
+}
+
+@test "a supersede without a reason records the default" {
+    bundle_has 1.2.2 app.deb
+    at_stage 1.2.2 TEST
+    promote TEST --supersede ""
+    [ "$status" -eq 0 ]
+    jq -e '.reason == "Superseded by 1.2.3"' "$(output_value record-file)"
+    grep -Fxq '| Reason | Superseded by 1.2.3 |' "$GITHUB_STEP_SUMMARY"
 }
 
 @test "dry-run runs no jf command and writes no record" {

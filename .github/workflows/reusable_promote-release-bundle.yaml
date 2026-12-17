@@ -77,12 +77,14 @@ on:
       supersede:
         description: |
           Replace the other versions of this bundle at the target stage that share an artifact path
-          with this version. DEV, TEST and STAGE only. Requires supersede-reason and gh-environment.
+          with this version. DEV, TEST and STAGE only. Requires gh-environment.
         required: false
         type: boolean
         default: false
       supersede-reason:
-        description: Why the versions at the target stage are replaced. Written to the supersede record.
+        description: |
+          Why the versions at the target stage are replaced. Written to the supersede record. When
+          empty, the record says "Superseded by <version>".
         required: false
         type: string
         default: ""

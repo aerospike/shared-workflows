@@ -145,6 +145,23 @@ on:
         required: false
         type: string
         default: https://artifact.aerospike.io
+      jf-bundle-name:
+        description: Release bundle that this version is released under. Required with supersede.
+        required: false
+        type: string
+        default: ""
+      supersede:
+        description: |
+          Let deploy replace an earlier build of this version that holds its paths at DEV. Set it only
+          on runs meant to rebuild a version. See deploy-artifacts/README.md.
+        required: false
+        type: boolean
+        default: false
+      supersede-reason:
+        description: Reason written to the supersede record. When empty, the record says "Rebuild of <version>".
+        required: false
+        type: string
+        default: ""
       nuget-environment:
         description: NuGet signing environment when NuGet packages are present (passed to sign-artifacts)
         required: false
@@ -556,10 +573,13 @@ jobs:
       jar-group-id: ${{ inputs.jar-group-id }}
       jf-build-id: ${{ needs.resolve.outputs.jf-build-id }}
       jf-build-name: ${{ inputs.jf-build-name }}
+      jf-bundle-name: ${{ inputs.jf-bundle-name }}
       jf-metadata-build-id: ${{ needs.resolve.outputs.jf-metadata-build-id }}
       jf-project: ${{ inputs.jf-project }}
       jf-url: ${{ inputs.jf-url }}
       oidc-audience: ${{ inputs.oidc-audience }}
       oidc-provider-name: ${{ inputs.oidc-provider-name }}
       runs-on: ${{ inputs.runs-on }}
+      supersede: ${{ inputs.supersede }}
+      supersede-reason: ${{ inputs.supersede-reason }}
       version: ${{ inputs.version }}
