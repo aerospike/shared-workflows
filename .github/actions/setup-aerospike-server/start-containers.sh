@@ -42,7 +42,6 @@ enable_tls="false"
 tls_base_port=4333
 effective_security="false"
 enable_sc="false"
-server_edition=""
 conf_volume_name=""
 conf_volume_dest_dir=""
 tls_volume_name=""
@@ -66,7 +65,6 @@ while [[ $# -gt 0 ]]; do
     --tls-base-port) tls_base_port=$2 ;;
     --security) effective_security=$2 ;;
     --enable-sc) enable_sc=$2 ;;
-    --server-edition) server_edition=$2 ;;
     --conf-volume-name) conf_volume_name=$2 ;;
     --conf-volume-dest-dir) conf_volume_dest_dir=$2 ;;
     --tls-volume-name) tls_volume_name=$2 ;;
@@ -112,10 +110,6 @@ if ((num_nodes > 1)); then
     done
 
     if [[ -z $config_path ]]; then
-        features_conf_filename=$(basename "$features_path")
-        export FEATURE_KEY_FILE
-        FEATURE_KEY_FILE=$(build_feature_key_file_directive "$server_edition" "$features_path" "" "$conf_volume_dest_dir/$features_conf_filename")
-
         # Build security stanza from template
         export SECURITY=""
         if [[ $effective_security == "true" ]]; then
@@ -158,11 +152,7 @@ for ((i = 1; i <= num_nodes; i++)); do
 
     tls_host_port=$((tls_base_port + i - 1))
 
-    run_args=("--name" "$name")
-    if ((i <= start_nodes)); then
-        run_args+=("--detach")
-    fi
-    run_args+=("--network" "$network")
+    run_args=("--name" "$name" "--network" "$network")
     if [[ -n $network_subnet ]]; then
         run_args+=("--ip" "$subnet.$((i + 1))")
     fi
@@ -183,7 +173,7 @@ for ((i = 1; i <= num_nodes; i++)); do
     run_args+=("${ENV_FLAGS[@]}")
     run_args+=("${host_flags[@]}")
 
-    if [[ -n $config_path || -n $features_path ]]; then
+    if [[ -n $config_path ]]; then
         run_args+=("-v" "$conf_volume_name:$conf_volume_dest_dir")
     fi
 
@@ -199,10 +189,8 @@ for ((i = 1; i <= num_nodes; i++)); do
         run_args+=("$image")
     fi
 
-    docker_command=run
     action="Starting"
     if ((i > start_nodes)); then
-        docker_command=create
         action="Creating (not started)"
     fi
 
@@ -213,7 +201,14 @@ for ((i = 1; i <= num_nodes; i++)); do
     fi
 
     # Prevent UNIX to windows path conversions here to prevent the aerospike.conf path from being wrongly converted
-    MSYS_NO_PATHCONV=1 docker "$docker_command" "${run_args[@]}"
+    MSYS_NO_PATHCONV=1 docker create "${run_args[@]}"
+    # asd loads /etc/aerospike/features.conf when the config has no feature-key-file
+    if [[ -n $features_path ]]; then
+        docker cp "$features_path" "$name:/etc/aerospike/features.conf"
+    fi
+    if ((i <= start_nodes)); then
+        docker start "$name"
+    fi
 
     # Build CSV outputs
     if [[ -n $container_names ]]; then

@@ -381,29 +381,15 @@ runs:
           export NAMESPACE=$("$render_tpl" "$tpl_dir/namespace-memory.conf")
         fi
 
-        feature_key_container_path=""
         if [[ "$server_edition" == "community" ]]; then
           if [[ -n "$features_path" || -n "${FEATURES_CONTENT}" ]]; then
             echo "::notice::Ignoring features-file/features-content for Aerospike Server Community"
           fi
           features_path=""
-        else
-          # Write features-content to temp file only when the edition can use it.
-          if [[ -z "$features_path" && -n "${FEATURES_CONTENT}" ]]; then
-            features_path="$(mktemp)"
-            printf '%s' "${FEATURES_CONTENT}" > "$features_path"
-            echo "Wrote features-content to $features_path"
-          fi
-
-          if [[ -n "$features_path" ]]; then
-            features_conf_filename=$(basename "$features_path")
-            feature_key_container_path="${{ steps.server-volume.outputs.conf_volume_dest_dir }}/$features_conf_filename"
-
-            export FEATURE_KEY_FILE
-            FEATURE_KEY_FILE=$(build_feature_key_file_directive "$server_edition" "${{ inputs.features-file }}" "${FEATURES_CONTENT}" "$feature_key_container_path")
-          else
-            export FEATURE_KEY_FILE=""
-          fi
+        elif [[ -z "$features_path" && -n "${FEATURES_CONTENT}" ]]; then
+          features_path="$(mktemp)"
+          printf '%s' "${FEATURES_CONTENT}" > "$features_path"
+          echo "Wrote features-content to $features_path"
         fi
 
         # Write config-content to temp file if no file path was given
@@ -433,16 +419,6 @@ runs:
           if [[ "$enable_sc" == "true" ]]; then
             echo "::warning::Strong consistency directives must be present in your custom config; the action does not inject namespace SC settings into user-provided configs"
           fi
-
-          # Generated templates already expand feature-key-file. A custom config
-          # that omits it cannot name the mounted features file, so inject the
-          # directive. Leave an existing feature-key-file line unchanged.
-          if [[ -n "$feature_key_container_path" ]] && ! config_declares_feature_key_file "$config_path"; then
-            injected_config_path="$(mktemp)"
-            inject_feature_key_file_directive "$config_path" "$injected_config_path" "$feature_key_container_path"
-            config_path="$injected_config_path"
-            echo "Injected feature-key-file ${feature_key_container_path} into custom config"
-          fi
         fi
 
         # config_path is still empty when neither config-file nor config-content
@@ -464,10 +440,6 @@ runs:
 
         echo "features-path=$features_path" >> "$GITHUB_OUTPUT"
         echo "config-path=$config_path" >> "$GITHUB_OUTPUT"
-
-        if [[ "$server_edition" == "enterprise" && -n "$features_path" ]]; then
-          docker cp "$features_path" "${{ steps.server-volume.outputs.container_name_to_load_volume }}:${{ steps.server-volume.outputs.conf_volume_dest_dir }}"
-        fi
 
     - name: Create Docker network
       id: create-network
@@ -513,7 +485,6 @@ runs:
           --tls-base-port "${{ inputs.tls-base-port }}" \
           --security "${{ steps.validate.outputs.effective-security }}" \
           --enable-sc "${{ inputs.enable-strong-consistency }}" \
-          --server-edition "${{ steps.validate.outputs.server-edition }}" \
           --conf-volume-name "${{ steps.server-volume.outputs.conf_volume_name }}" \
           --conf-volume-dest-dir "${{ steps.server-volume.outputs.conf_volume_dest_dir }}" \
           --tls-volume-name "${{ steps.server-volume.outputs.tls_volume_name }}" \

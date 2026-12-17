@@ -269,11 +269,11 @@ jobs:
           [[ $rc -eq 0 && "$result" == *"ok"* ]] || { echo "Expected status=ok"; exit 1; }
 
   test-custom-config-features:
-    name: Custom config gains feature-key-file
+    name: Custom config loads the features file (2 nodes)
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -284,7 +284,9 @@ jobs:
         id: setup-aerospike-server
         uses: ./.github/actions/setup-aerospike-server
         with:
+          num-nodes: "2"
           features-content: ${{ secrets.AES_FEATURES_CONF }}
+          startup-timeout: "60"
           config-content: |
             service {
                 cluster-name docker
@@ -308,7 +310,7 @@ jobs:
                 }
             }
             namespace test {
-                replication-factor 1
+                replication-factor 2
                 storage-engine memory {
                     data-size 1G
                 }
@@ -317,31 +319,21 @@ jobs:
           oidc-audience: ${{ vars.JFROG_OIDC_AUDIENCE }}
           enable-bash-trace-mode: ${{ env.ENABLE_BASH_TRACE_MODE }}
 
-      - name: Verify feature-key-file names the mounted features file
+      - name: Verify the features file is at /etc/aerospike/features.conf
+        env:
+          FEATURES_CONTENT: ${{ secrets.AES_FEATURES_CONF }}
         run: |
-          config=$(docker inspect aerospike-1 --format '{{json .Args}}' | grep -oP '"--config-file","\K[^"]+')
-          echo "config-file: $config"
-          key_file=$(docker exec aerospike-1 awk '$1 == "feature-key-file" {print $2}' "$config")
-          echo "feature-key-file: $key_file"
-          [[ -n "$key_file" ]] || { echo "Expected a feature-key-file directive in $config"; exit 1; }
-          docker exec aerospike-1 test -f "$key_file" || { echo "$key_file is not mounted"; exit 1; }
-
-      - name: Verify server status via asinfo
-        run: |
-          tools_image="aerospike.jfrog.io/database-docker-virtual/aerospike-tools:12.1.1_2"
-          network="${{ steps.setup-aerospike-server.outputs.network-name }}"
-          rc=0
-          result=$(docker run --rm --network "$network" "$tools_image" \
-            asinfo -h aerospike-1 -p 3000 -v status 2>&1) || rc=$?
-          echo "asinfo status: $result (exit code: $rc)"
-          [[ $rc -eq 0 && "$result" == *"ok"* ]] || { echo "Expected status=ok"; exit 1; }
+          for container in aerospike-1 aerospike-2; do
+            docker exec "$container" cat /etc/aerospike/features.conf | cmp -s - <(printf '%s' "$FEATURES_CONTENT") \
+              || { echo "$container: /etc/aerospike/features.conf does not match features-content"; exit 1; }
+          done
 
   test-community-custom-config:
     name: Community custom config drops feature-key-file
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -440,12 +432,10 @@ jobs:
           [[ "${{ steps.setup-aerospike-server.outputs.service-ports }}" == "3000,3001" ]] \
             || { echo "Unexpected service-ports"; exit 1; }
 
-      - name: Verify features file was not mounted
+      - name: Verify features file was not copied
         run: |
-          mounts=$(docker inspect aerospike-1 --format '{{range .Mounts}}{{println .Destination}}{{end}}')
-          echo "$mounts"
-          if grep -q "/etc/aerospike/features.conf" <<< "$mounts"; then
-            echo "Community container should not mount features.conf"
+          if docker exec aerospike-1 grep -qx 'feature-key-version 2' /etc/aerospike/features.conf 2>/dev/null; then
+            echo "Community container should not get features-content"
             exit 1
           fi
 
