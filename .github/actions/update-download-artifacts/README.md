@@ -79,14 +79,21 @@ platforms and lines added and removed and the files found but not added.
 - A file in those directories is a candidate when its name starts like a listed file name, numbers
   aside, followed by the version, and it has a file type the entry lists. `.asc`, `.sha256`, `.pom`,
   other file types the entry does not list, and `-javadoc` and `-sources` JARs are never candidates.
-- A candidate is added when a listed file name differs from it in one number, which can appear more
-  than once. The label is copied with that number replaced, so `ubuntu26.04` next to
-  `Ubuntu 24.04 LTS` becomes `Ubuntu 26.04 LTS`. When the group name has the number, the candidate
-  goes into a new group with the number replaced, so `jdk25` next to `jdk21` starts a `jdk25` line.
-  New items and groups are placed next to the one they were copied from, newest first.
+- A candidate is added when a listed file name differs from it only in numbers and architecture.
+  `x86_64` and `amd64` are one architecture, and `aarch64` and `arm64` are the other.
+  - Each changed number must appear in the label or the group name, where it is replaced, so
+    `ubuntu26.04` next to `Ubuntu 24.04 LTS` becomes `Ubuntu 26.04 LTS`. A number can appear more
+    than once in a file name. When the group name has the number, the candidate goes into a new
+    group, so `jdk25` next to `jdk21` starts a `jdk25` line, and `spark4.2-scala2.14` next to
+    `spark4.1 (scala2.13)` starts a `spark4.2 (scala2.14)` line.
+  - A changed architecture moves the candidate to the group that holds that architecture, such as
+    `Intel/AMD64`, and replaces the architecture in the label, so `macos-x86_64.pkg` next to
+    `macOS arm64` becomes `macOS x86_64`.
+  - New items and groups are placed next to the one they were copied from, newest first.
 - A candidate whose platform was listed for an earlier version and removed since is not added.
-  Neither is a candidate with no listed file name that differs in one number, such as a `-dbgsym`
-  package or a new distro family.
+  Neither is a candidate whose name differs from every listed file name in text, such as a
+  `-dbgsym` package or a new distro family, or one with a changed number that is in neither the
+  label nor the group name.
 
 ## Example usage
 

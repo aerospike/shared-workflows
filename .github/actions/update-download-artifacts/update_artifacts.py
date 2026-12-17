@@ -26,6 +26,10 @@ NUMBER_RE = re.compile(r"\d+(?:\.\d+)*")
 USER_AGENT = "aerospike-shared-workflows/update-download-artifacts"
 VERSION_MARK = "\x00version\x00"
 MAVEN_EXTRAS = ("-javadoc.", "-sources.")
+ARCHES = {"x86_64": "intel", "amd64": "intel", "aarch64": "arm", "arm64": "arm"}
+ARCH_LABELS = {"intel": "x86_64", "arm": "arm64"}
+ARCH_RE = re.compile(r"(?<![A-Za-z0-9])(?:x86_64|amd64|aarch64|arm64)(?![A-Za-z0-9])")
+PIECE_RE = re.compile(f"({ARCH_RE.pattern}|{NUMBER_RE.pattern})")
 
 # The trino token in products.json also ends in `-NNN/` or `-NNN.`, so the iterator must not
 # match a bare `/` or `.` after the version.
@@ -168,7 +172,9 @@ def discover(href, token, resolved, lister):
     for idx, segment in enumerate(segments):
         if marker not in segment:
             continue
-        names = lister(urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "/".join(segments[:idx]) + "/", "", "")))
+        names = lister(
+            urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "/".join(segments[:idx]) + "/", "", ""))
+        )
         if names is None:
             return None
         value_rx = "|".join(f"(?:{p['value']})" for p in token["patterns"])
@@ -283,7 +289,10 @@ def find_group(entry, path):
 
 def any_numbers(text):
     """Regex for text with every number in it allowed to be any number."""
-    return "".join(r"\d+(?:\.\d+)*" if NUMBER_RE.fullmatch(p) else re.escape(p) for p in re.split(f"({NUMBER_RE.pattern})", text))
+    return "".join(
+        r"\d+(?:\.\d+)*" if NUMBER_RE.fullmatch(p) else re.escape(p)
+        for p in re.split(f"({NUMBER_RE.pattern})", text)
+    )
 
 
 def replace_number(text, old, new):
@@ -336,23 +345,54 @@ def learn_platforms(versions, tokens):
     return known
 
 
-def neighbor(sig, known, present):
-    """A known signature that differs from sig in one number, which can repeat (scala2.13 in two places).
+def differences(sig, other):
+    """Numbers and architecture that differ between two signatures with the same text otherwise.
 
-    Returns (signature, old number, new number), preferring present signatures and close numbers.
+    Returns ({(old number, new number)}, (old arch, new arch) or None), or None when the names differ
+    in text.
     """
-    parts, numbers = NUMBER_RE.split(sig), NUMBER_RE.findall(sig)
+    new_pieces, old_pieces = PIECE_RE.split(sig), PIECE_RE.split(other)
+    if len(new_pieces) != len(old_pieces) or new_pieces[0::2] != old_pieces[0::2]:
+        return None
+    numbers, arch = set(), None
+    for new, old in zip(new_pieces[1::2], old_pieces[1::2]):
+        if new == old:
+            continue
+        if new in ARCHES and old in ARCHES:
+            arch = (ARCHES[old], ARCHES[new])
+        else:
+            numbers.add((old, new))
+    return numbers, arch
+
+
+def neighbor(sig, known, present):
+    """The known signature closest to sig: present first, then closest numbers.
+
+    Returns (signature, number pairs, architecture pair or None).
+    """
     matches = []
     for other in known:
-        other_numbers = NUMBER_RE.findall(other)
-        if NUMBER_RE.split(other) != parts or len(other_numbers) != len(numbers):
+        diff = differences(sig, other)
+        if diff is None:
             continue
-        pairs = {(b, a) for a, b in zip(numbers, other_numbers) if a != b}
-        if len(pairs) == 1:
-            old, new = pairs.pop()
-            distance = next((abs(x - y) for x, y in zip(version_key(old), version_key(new)) if x != y), 0)
-            matches.append((other not in present, distance, other, old, new))
-    return min(matches)[2:] if matches else None
+        numbers, arch = diff
+        distance = sum(
+            next((abs(x - y) for x, y in zip(version_key(old), version_key(new)) if x != y), 0)
+            for old, new in numbers
+        )
+        matches.append((other not in present, distance, other, numbers, arch))
+    return min(matches, key=lambda m: m[:3])[2:] if matches else None
+
+
+def arch_groups(known):
+    """The top-level group that holds most items of each architecture, such as intel -> Intel/AMD64."""
+    counts = {}
+    for path, item, _, _ in known.values():
+        m = ARCH_RE.search(item["href"].rsplit("/", 1)[-1])
+        if m and path:
+            groups = counts.setdefault(ARCHES[m.group(0)], {})
+            groups[path[0]] = groups.get(path[0], 0) + 1
+    return {arch: max(groups, key=groups.get) for arch, groups in counts.items()}
 
 
 def repo_depth(parsed):
@@ -373,7 +413,9 @@ def sibling_dirs(dirs, version, lister):
         if depth is None:
             continue
         segments = parsed.path.split("/")
-        groups.setdefault((parsed.scheme, parsed.netloc, len(segments), tuple(segments[:depth])), []).append(segments)
+        groups.setdefault((parsed.scheme, parsed.netloc, len(segments), tuple(segments[:depth])), []).append(
+            segments
+        )
     found = set()
     for (scheme, netloc, _, _), seg_lists in groups.items():
         varying = [
@@ -431,9 +473,13 @@ def release_files(hrefs, missing, version, lister, warnings):
         grandparent, parent_name = parent.rsplit("/", 1)
         if NUMBER_RE.search(parent_name):
             similar = re.compile(any_numbers(parent_name))
-            parents.update(f"{grandparent}/{n}" for n in lister(grandparent + "/") or [] if similar.fullmatch(n))
+            parents.update(
+                f"{grandparent}/{n}" for n in lister(grandparent + "/") or [] if similar.fullmatch(n)
+            )
         for folder in sorted(parents):
-            version_dirs.update(f"{folder}/{name}/" for name in lister(folder + "/") or [] if start.match(name))
+            version_dirs.update(
+                f"{folder}/{name}/" for name in lister(folder + "/") or [] if start.match(name)
+            )
     files = []
     for url in dirs + sorted(version_dirs - set(dirs)) + sibling_dirs(dirs, version, lister):
         names = lister(url)
@@ -450,13 +496,17 @@ def release_files(hrefs, missing, version, lister, warnings):
 
 
 def add_platforms(entry, files, ctx, known):
-    """Add files of platforms and lines the product never listed, named after a neighbor that differs
-    in one number. When the group name has that number (jdk21, spark4.1), the file starts a new group.
+    """Add files of platforms and lines the product never listed, copied from the listed file name that
+    differs from them in the fewest numbers and architecture.
 
-    Returns the added labels and the files that were not added, with the reason.
+    Every changed number must appear in the label or the group name, and is replaced there, so jdk21
+    to jdk25 starts a jdk25 group. An architecture change moves the item to that architecture's group
+    and replaces the architecture in the label. Returns the added labels and the files that were not
+    added, with the reason.
     """
     tokens = ctx["rules"]["tokens"]
     present = {signature(h, tokens, ctx["new"])[0] for h in collect_hrefs(entry)}
+    groups_by_arch = arch_groups(known)
     created = {}
     added, unplaced = [], []
     for url in files:
@@ -468,34 +518,61 @@ def add_platforms(entry, files, ctx, known):
             continue
         match = neighbor(sig, known, present)
         if match is None:
-            unplaced.append(f"`{url}`: no listed platform differs from it in one number")
+            unplaced.append(f"`{url}`: no listed file name differs from it only in numbers or architecture")
             continue
-        other, old_number, new_number = match
+        other, numbers, arch = match
         path, item, old_values, rank = known[other]
-        copied = relabel(item, url, old_values, values, tokens)
-        new_item = {
-            k: replace_number(v, old_number, new_number) if k != "href" and isinstance(v, str) else v
-            for k, v in copied.items()
-        }
-        new_path = tuple(replace_number(k, old_number, new_number) for k in path)
-        if new_path == path and new_item == copied:
-            unplaced.append(f"`{url}`: neither the label {label(item)} nor its group has {old_number}")
+        new_item = relabel(item, url, old_values, values, tokens)
+        new_path = list(path)
+        absent = []
+        for old, new in sorted(numbers):
+            found = False
+            for key, value in new_item.items():
+                if key != "href" and isinstance(value, str):
+                    new_item[key] = replace_number(value, old, new)
+                    found = found or new_item[key] != value
+            for i, key in enumerate(new_path):
+                new_path[i] = replace_number(key, old, new)
+                found = found or new_path[i] != key
+            if not found:
+                absent.append(old)
+        if absent:
+            unplaced.append(f"`{url}`: neither the label {label(item)} nor its group has {', '.join(absent)}")
             continue
-        newer = version_key(new_number) > version_key(old_number)
+        if arch:
+            old_arch, new_arch = arch
+            if new_path and new_path[0] == groups_by_arch.get(old_arch) and new_arch in groups_by_arch:
+                new_path[0] = groups_by_arch[new_arch]
+            for key, value in new_item.items():
+                if key != "href" and isinstance(value, str):
+                    new_item[key] = ARCH_RE.sub(
+                        lambda m: ARCH_LABELS[new_arch] if ARCHES[m.group(0)] == old_arch else m.group(0),
+                        value,
+                    )
+            if tuple(new_path) == path and all(new_item[k] == item[k] for k in item if k != "href"):
+                unplaced.append(
+                    f"`{url}`: neither the label {label(item)} nor its group names the architecture"
+                )
+                continue
+        new_path = tuple(new_path)
+        newer = any(version_key(new) > version_key(old) for old, new in numbers)
         existed = find_group(entry, new_path) is not None
         group = place_group(entry, new_path, path, after=not newer)
         if group is None:
             unplaced.append(f"`{url}`: the entry has no group {' / '.join(new_path)}")
             continue
         if new_path == path:
-            index = next((i for i, it in enumerate(group) if signature(it["href"], tokens, ctx["new"])[0] == other), None)
+            index = next(
+                (i for i, it in enumerate(group) if signature(it["href"], tokens, ctx["new"])[0] == other),
+                None,
+            )
             index = len(group) if index is None else index + (not newer)
         elif not existed or id(group) in created:
             ranks = created.setdefault(id(group), [])
             index = sum(r < rank for r in ranks)
             ranks.insert(index, rank)
         else:
-            index = len(group)
+            index = min(rank, len(group))
         group.insert(index, new_item)
         present.add(sig)
         added.append(f"{' / '.join(new_path) or 'listing'}: {label(new_item)}")
@@ -506,9 +583,13 @@ def update(data, product, version, rules, exists=url_exists, lister=list_directo
     """Add or replace the entry for version in data. Returns a dict describing the change."""
     m = VERSION_RE.match(version.strip())
     if not m:
-        raise UpdateError(f"version {version!r} is not #.#.# or v#.#.#, with an optional fourth part and -N or -rcN")
+        raise UpdateError(
+            f"version {version!r} is not #.#.# or v#.#.#, with an optional fourth part and -N or -rcN"
+        )
     if product not in data:
-        raise UpdateError(f"product {product!r} has no listing in artifacts.json, add its first entry by hand")
+        raise UpdateError(
+            f"product {product!r} has no listing in artifacts.json, add its first entry by hand"
+        )
 
     parts = m.group("base").split(".")
     if rules["pad-to"]:
@@ -541,12 +622,19 @@ def update(data, product, version, rules, exists=url_exists, lister=list_directo
     }
     entry = map_items(template, lambda item: build_item(item, ctx))
     if ctx["iterator"] is not None and not ctx["iterator-used"]:
-        ctx["warnings"].append(f"iterator {ctx['iterator']} ignored: no link in {template_key} has an iterator")
+        ctx["warnings"].append(
+            f"iterator {ctx['iterator']} ignored: no link in {template_key} has an iterator"
+        )
 
     hrefs = sorted(set(collect_hrefs(entry)))
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         missing = [h for h, ok in zip(hrefs, pool.map(exists, hrefs)) if not ok]
-    removed = [f"{' / '.join(path) or 'listing'}: {label(item)}" for path, items in iter_groups(entry) for item in items if item["href"] in missing]
+    removed = [
+        f"{' / '.join(path) or 'listing'}: {label(item)}"
+        for path, items in iter_groups(entry)
+        for item in items
+        if item["href"] in missing
+    ]
     entry = drop_hrefs(entry, set(missing))
 
     files = release_files(hrefs, set(missing), ctx["new"], cached_lister, ctx["warnings"])
@@ -581,7 +669,11 @@ def update(data, product, version, rules, exists=url_exists, lister=list_directo
 
 
 def summary_markdown(product, version, result):
-    lines = [f"### {product} {version}", "", f"- Key `{result['key']}` {result['action']}, copied from `{result['template']}`."]
+    lines = [
+        f"### {product} {version}",
+        "",
+        f"- Key `{result['key']}` {result['action']}, copied from `{result['template']}`.",
+    ]
     sections = [
         ("Platforms and lines added", result["added"]),
         ("Platforms and lines removed, no file found", result["removed"]),
@@ -602,8 +694,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file", required=True, help="Path to artifacts.json")
     parser.add_argument("--product", required=True, help="Top-level key in artifacts.json")
-    parser.add_argument("--version", required=True, help="#.#.# or v#.#.#, for example 2.4.0, v2.4.0, 8.2.1.1, 14.0.1-3")
-    parser.add_argument("--rules", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "products.json"))
+    parser.add_argument(
+        "--version", required=True, help="#.#.# or v#.#.#, for example 2.4.0, v2.4.0, 8.2.1.1, 14.0.1-3"
+    )
+    parser.add_argument(
+        "--rules", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "products.json")
+    )
     parser.add_argument("--summary", help="Append a Markdown summary to this file")
     args = parser.parse_args(argv)
 
