@@ -1,6 +1,6 @@
 # Upload to JFrog Artifactory Workflow
 
-> **Note:** This workflow is used internally by [`reusable_artifacts-cicd.yaml`](../artifacts-cicd/README.md). Most consumers should use the orchestrator rather than calling this directly.
+> **Note:** [`reusable_artifacts-cicd.yaml`](../artifacts-cicd/README.md) calls this workflow. Use the orchestrator unless a repo needs something it cannot express.
 
 A reusable GitHub Actions workflow for uploading build artifacts to JFrog Artifactory. It automatically categorizes files by type, gathers companion files (signatures, POMs), and uploads them to the appropriate repositories with metadata properties.
 
@@ -40,7 +40,7 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 - A detector entry in the unified tarball content-detection block in `entrypoint.sh`'s `structure_build_artifacts()`
 - The ambiguous extension added to `get_known_extensions()` if not already covered by `TYPE_EXTENSIONS`
 
-**Types with custom path layouts** (JAR, NuGet, npm, PyPI) define an `upload_TYPE_packages()` override in `entrypoint.sh` instead of using the generic dispatch.
+**Types with custom path layouts** (JAR, NuGet, npm, PyPI, Go, Helm, crate, Windows, generic) define an `upload_TYPE_*` override in `entrypoint.sh` instead of using the generic dispatch.
 
 ## Inputs
 
@@ -51,20 +51,23 @@ The deploy pipeline uses a centralized type registry (`type_registry.sh`). To ad
 | `jf-build-id`                      | JFrog build ID for the overall build info                                                                                                                                                            | Yes      | -                               |
 | `jf-metadata-build-id`             | Build ID prefix used to discover child build-infos for aggregation (searches for `<prefix>*.json`). When empty, child build-info aggregation is skipped and only the parent build-info is published. | No       | `""`                            |
 | `version`                          | Version string for build info                                                                                                                                                                        | Yes      | -                               |
-| `gh-workflows-ref`                 | Git ref for shared-workflows (**must match `uses:`**)                                                                                                                                                | Yes      | -                               |
 | `build-type`                       | Freeform label applied as `build.type` target-prop (e.g., release, nightly)                                                                                                                          | No       | `""`                            |
 | `internal`                         | Mark artifacts as internal-only (`internal=true` target-prop)                                                                                                                                        | No       | `false`                         |
 | `dry-run`                          | Show what would be uploaded without uploading                                                                                                                                                        | No       | `false`                         |
 | `jar-group-id`                     | Maven group ID fallback for JAR artifacts                                                                                                                                                            | No       | `""`                            |
 | `gh-artifact-name`                 | Name of the artifacts to download                                                                                                                                                                    | No       | `signed-artifacts`              |
-| `gh-checkout-path`                 | Directory to checkout shared-workflows into                                                                                                                                                          | No       | `shared-workflows`              |
+| `gh-checkout-path`                 | Directory to check out shared-workflows into                                                                                                                                                         | No       | `shared-workflows`              |
 | `gh-retention-days`                | Retention days for the artifacts                                                                                                                                                                     | No       | `1`                             |
 | `jf-url`                           | JFrog Artifactory URL                                                                                                                                                                                | No       | `https://artifact.aerospike.io` |
-| `oidc-provider-name`               | OIDC provider name for authentication                                                                                                                                                                | No       | `gh-aerospike`                  |
-| `oidc-audience`                    | OIDC audience for authentication                                                                                                                                                                     | No       | `aerospike`                     |
-| `runs-on`                          | The runner to use                                                                                                                                                                                    | No       | `ubuntu-22.04`                  |
+| `oidc-provider-name`               | OIDC provider name for authentication. Defaults to `gh-` and the caller's GitHub org, for example `gh-aerospike` or `gh-aerospike-dbaas`                                                             | No       | `gh-<github-org>`               |
+| `oidc-audience`                    | OIDC audience for authentication. Defaults to the caller's GitHub org, for example `aerospike` or `aerospike-dbaas`                                                                                  | No       | `<github-org>`                  |
+| `runs-on`                          | Runner label for the job                                                                                                                                                                             | No       | `ubuntu-22.04`                  |
 | `gh-upload-bundle-metadata`        | When true and `structured_build_artifacts/.maven-bundle-metadata.json` exists after deploy, upload it as a workflow artifact for downstream jobs (e.g. release bundle annotate).                     | No       | `true`                          |
 | `gh-bundle-metadata-artifact-name` | GitHub artifact name for the uploaded `.maven-bundle-metadata.json`.                                                                                                                                 | No       | `bundle-metadata`               |
+| `jf-bundle-name`                   | Release bundle that this version is released under. Required with `supersede`.                                                                                                                       | No       | `""`                            |
+| `supersede`                        | Replace an earlier build of this version that holds its paths at DEV. Set it only on runs meant to rebuild a version. See [Rebuilding a version held at DEV](#rebuilding-a-version-held-at-dev).     | No       | `false`                         |
+| `supersede-reason`                 | Reason written to the supersede record. When empty, the record says `Rebuild of <version>`.                                                                                                          | No       | `""`                            |
+| `gh-workflows-ref`                 | Deprecated and ignored. Will be removed in a future release.                                                                                                                                         | No       | -                               |
 
 ## Outputs
 
@@ -84,6 +87,7 @@ Artifacts arrive in `build-artifacts/` as a flat collection from the sign stage.
 - `.crate` files are validated with `is_crate_package()` (Cargo.toml `[package]` name and version) before structuring; invalid archives are skipped
 - Gzipped tarballs (`.tgz` and `.tar.gz`) and zip archives (`.zip`) are inspected with content-based detectors to distinguish npm packages, PyPI source distributions, Go modules, Helm charts (`.tgz` containing `Chart.yaml`), and generic archives
 - Companion files (defined per type in `TYPE_COMPANIONS`) are automatically copied alongside their primary artifact
+- `release-bundle-record.json`: see [Docker and OCI bundle metadata](#docker-and-oci-bundle-metadata)
 - Generic catches everything not claimed by the above
 
 ### 2. Upload phase
@@ -91,7 +95,7 @@ Artifacts arrive in `build-artifacts/` as a flat collection from the sign stage.
 Each type directory is uploaded to its respective repository with appropriate properties. The upload functions are driven by the type registry:
 
 - Simple types (DEB, RPM) use the generic `upload_type()` dispatch which calls `get_TYPE_props()` and `get_TYPE_extra_flags()` by convention
-- Types with custom path layouts (JAR, NuGet, npm, PyPI, Go, crate, win, generic) define `upload_TYPE_*` overrides in `entrypoint.sh`
+- Types with custom path layouts (JAR, NuGet, npm, PyPI, Go, Helm, crate, win, generic) define `upload_TYPE_*` overrides in `entrypoint.sh`
 - All uploads go through `jf_upload()` or `run jf rt upload` which adds standard flags (`--build-name`, `--build-number`, `--project`)
 
 ### 3. Build info
@@ -123,7 +127,7 @@ rpm/
 
 Dist tag is inferred from a dotted filename token (`el9`, `amzn2023`, and so on). Distro-agnostic packages such as `aerospike-xdr-proxy-4.0.8-1.noarch.rpm` have no token; set `RPM_DISTRIBUTIONS` or pass `--rpm-distributions` with a comma-separated list of known tags. Unknown names are rejected. Allowed: `amzn2`, `amzn2023`, `el7`, `el8`, `el9`, `el10`. Example: `el8,el9,amzn2023`. Filename tokens still win when present.
 
-Unlike Debian, Artifactory does not index RPMs from a property. It builds YUM metadata from the folder tree at `yumRootDepth`, so a package is only installable from the `<dist>/<arch>/` folders it physically occupies; `rpm.distribution` is stored for search but drives nothing. A copy is therefore uploaded to every requested dist. `noarch` is not a folder a client can reach either, because repo configs resolve `baseurl=.../<dist>/$basearch/` and `$basearch` is always a concrete arch, so noarch packages fan out across `RPM_ARCHITECTURES` (`--rpm-architectures`, default `x86_64,aarch64`; allowed: `aarch64`, `armv7hl`, `i686`, `ppc64le`, `s390x`, `x86_64`). With `--rpm-distributions el8,el9,amzn2023`, a single `*-1.noarch.rpm` lands in six folders (`el8/x86_64`, `el8/aarch64`, `el9/x86_64`, …), each with its own `.asc` and each tagged `rpm.distribution=<its own dist>`. Artifactory deduplicates by checksum, so the copies cost one blob.
+Unlike Debian, Artifactory does not index RPMs from a property. It builds YUM metadata from the folder tree at `yumRootDepth`, so a package is only installable from the `<dist>/<arch>/` folders it physically occupies; `rpm.distribution` is stored for search but drives nothing. A copy is therefore uploaded to every requested dist. `noarch` is not a folder a client can reach either, because repo configs resolve `baseurl=.../<dist>/$basearch/` and `$basearch` is always a concrete arch, so noarch packages fan out across `RPM_ARCHITECTURES` (`--rpm-architectures`, default `x86_64,aarch64`; allowed: `aarch64`, `armv7hl`, `i686`, `ppc64le`, `s390x`, `x86_64`). With `--rpm-distributions el8,el9,amzn2023`, a single `*-1.noarch.rpm` is uploaded to six folders (`el8/x86_64`, `el8/aarch64`, `el9/x86_64`, …), each with its own `.asc` and each tagged `rpm.distribution=<its own dist>`. Artifactory deduplicates by checksum, so the copies cost one blob.
 
 ### JAR/Maven
 
@@ -215,6 +219,20 @@ Uploaded to JFrog as:
   {build-name}/{version}/aerospike-3.0.0-alpha.1.crate.asc
 ```
 
+### Docker and OCI bundle metadata
+
+A `release-bundle-record.json` in the artifacts root is written to `generic/docker/docker-images.json`. Each line is one tagged Docker or OCI image (`package_name`, `package_version`, `source_repository_key`). Digest versions (`sha256__` and `sha256:`) are omitted.
+
+`container_destination` is an Artifactory property on the image. Set it before the release bundle is created. Detection copies it onto that image's line. One value is a string. Several values are a list of strings. A missing or blank property is left off the line, and publishing sends the image to Docker Hub.
+
+| Value       | Destination                                |
+| ----------- | ------------------------------------------ |
+| `docker`    | Docker Hub, as `aerospike/<image>:<tag>`   |
+| `quay`      | Quay, as `quay.io/aerospike/<image>:<tag>` |
+| `openshift` | Quay, then a Red Hat check for OpenShift   |
+
+`reusable_docker-build-deploy.yaml` accepts these names. Any other name fails that job before the property is set. The same field list is in the [detect-artifacts](../../actions/detect-artifacts/README.md#docker-bundle-metadata) action.
+
 ### Windows
 
 `.exe`, `.msi`, and `.msix` files are matched by extension and uploaded to the generic repository.
@@ -236,15 +254,18 @@ deploy-artifacts/
                          # structured_build_artifacts/.maven-bundle-metadata.json (Maven GAV scan)
   upload_utils.sh        # Shared helpers: jf_upload, upload_companions, discover_and_process, upload_type
   package_utils.sh       # Metadata extraction + process_* functions for structuring
+  supersede-dev.sh       # Removes an earlier build of the version from DEV for a deploy with supersede
   create-test-fixtures.sh
   tests/
     bats/                # Bats test files
     helpers/             # Test setup, command parsers, assertions
 ```
 
-## Required: gh-workflows-ref
+## Rebuilding a version held at DEV
 
-The `gh-workflows-ref` input is **required** and must match the version in your `uses:` line. See [Why gh-workflows-ref is required](../docs/why-gh-workflows-ref.md) for details.
+A bundle promoted to DEV locks its paths in the dev-local repositories, so deploying the same version again fails with `The artifact <path> is protected by Release Bundle v2 <bundle>:<version>`. With `jf-bundle-name` set and `supersede: true`, deploy removes that earlier build from DEV and uploads again. See [Rebuilding a release](../docs/release-bundles.md#rebuilding-a-release) for the whole flow.
+
+Deploy removes nothing and fails unless the version that holds the path is `<version>` or `<version>-<revision>` of `jf-bundle-name`, its DEV promotion lists the path, and it is not at PREVIEW, INTERNAL or PROD. The earlier build stays at TEST and STAGE until the new bundle is promoted there with `supersede`. The removal is stored as a supersede record, without an attestation, under `release-evidence-local/evidence/supersede/<project>/<bundle>/<version>/DEV/` and shown in the run summary.
 
 ## Permissions
 
@@ -256,8 +277,4 @@ permissions:
   id-token: write
 ```
 
-## Prerequisites
-
-- JFrog Artifactory instance with OIDC authentication configured
-- GitHub Actions with OIDC token access to Artifactory
-- Build artifacts available as downloadable artifacts
+The JFrog OIDC provider named by `oidc-provider-name` needs an identity mapping that grants the caller's repository deploy permission on the target repositories. With `supersede`, the identity also needs the `<project>-promotion` group from tf-artifactory, which grants the removal from DEV and the record write.

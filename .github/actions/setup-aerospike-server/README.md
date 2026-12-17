@@ -98,7 +98,9 @@ With `server-edition: auto`, the action infers `enterprise` from repositories na
 | `oidc-provider`                | Yes      |                                                       | JFrog OIDC provider name                                                                    |
 | `oidc-audience`                | Yes      |                                                       | JFrog OIDC audience                                                                         |
 | `server-tag`                   | No       | `latest`                                              | Aerospike Server Docker image tag                                                           |
+| `server-digest`                | No       |                                                       | Image digest to run instead of `server-tag`. See [Server build](#server-build)              |
 | `num-nodes`                    | No       | `1`                                                   | Number of cluster nodes                                                                     |
+| `start-nodes`                  | No       | `num-nodes`                                           | Start only the first N nodes. See [Starting nodes later](#starting-nodes-later)             |
 | `container-name-prefix`        | No       | `aerospike`                                           | Container name prefix (nodes: `prefix-1`, `prefix-2`, ...)                                  |
 | `features-file`                | No       |                                                       | Path to `features.conf` on the runner                                                       |
 | `features-content`             | No       |                                                       | Raw `features.conf` content (e.g., from a secret). Ignored if `features-file` is set        |
@@ -107,6 +109,7 @@ With `server-edition: auto`, the action infers `enterprise` from repositories na
 | `env-vars`                     | No       |                                                       | Semicolon-delimited `KEY=VALUE` pairs passed as `-e` flags. Use `\;` for literal semicolons |
 | `extra-hosts`                  | No       |                                                       | Comma-separated `name:ip` entries passed as `--add-host` to every node                      |
 | `network-name`                 | No       | `aerospike-net`                                       | Docker network name                                                                         |
+| `network-subnet`               | No       |                                                       | IPv4 /24 subnet, a fixed IP per node. See [Starting nodes later](#starting-nodes-later)     |
 | `base-port`                    | No       | `3000`                                                | Base host port (node N maps to `base-port + N - 1`)                                         |
 | `service-port`                 | No       | `3000`                                                | Aerospike service port inside the container (must match `aerospike.conf`)                   |
 | `publish-ports`                | No       | `true`                                                | Publish container ports to the runner host. Set `false` for L2 discovery topologies         |
@@ -128,6 +131,8 @@ With `server-edition: auto`, the action infers `enterprise` from repositories na
 
 | Output              | Description                                                                   |
 | ------------------- | ----------------------------------------------------------------------------- |
+| `server-image`      | Server image the nodes run, pinned by digest (`registry/repo@sha256:...`)     |
+| `server-digest`     | Digest of the server image the nodes run                                      |
 | `container-names`   | Comma-separated container names (e.g., `aerospike-1,aerospike-2,aerospike-3`) |
 | `network-name`      | Docker network name                                                           |
 | `service-ports`     | Comma-separated host ports (e.g., `3000,3001,3002`)                           |
@@ -135,6 +140,22 @@ With `server-edition: auto`, the action infers `enterprise` from repositories na
 | `tls-cert-dir`      | Directory containing generated TLS certs (empty if TLS disabled)              |
 
 When `publish-ports` is `false`, the action still reports `service-ports` / `tls-service-ports` as the calculated host-port numbers, but it does not bind them. Use this for L2 discovery tests so a client running on the runner cannot connect through localhost mappings. Isolation from node IPs still requires running the client in a container that is not on the Aerospike network.
+
+## Server build
+
+The action resolves `server-tag` to an image digest before it starts any node, and every node runs that digest. The job summary and the `server-digest` output name the digest, so a failure can be traced to one server build after the tag has moved.
+
+To run against the same build again, pass the digest instead of a tag. `server-tag` is ignored when `server-digest` is set.
+
+```yaml
+- uses: ./.github/actions/setup-aerospike-server
+  with:
+    server-digest: sha256:7144a0f1bf0d7e6f7d0b728b265e85e28a14d63666d1ecf81716358c452ad7f7
+    oidc-provider: ${{ vars.JFROG_OIDC_PROVIDER }}
+    oidc-audience: ${{ vars.JFROG_OIDC_AUDIENCE }}
+```
+
+The default `server-container-repo` is in `database-docker-virtual`, which lists the dev, test and stage repositories ahead of PROD. A floating tag such as `latest` or `8.2` resolves to the newest build the caller's JFrog identity can read, which is a dev build when that identity can read the dev repository. To test against released builds only, set `server-container-repo` to `docker/aerospike-server-enterprise` or `docker/aerospike-server`.
 
 ## Multi-Node Clustering
 
@@ -145,9 +166,31 @@ For clusters (`num-nodes > 1`), the action:
 - Bypasses the container entrypoint to prevent config overwrites
 - Waits for all nodes to be ready, the cluster to form, and migrations to complete
 
+Every node's mesh seed list names all `num-nodes` nodes, including any not started yet. See [Starting nodes later](#starting-nodes-later).
+
 If you provide a custom config via `config-file` or `config-content`, it must include a `heartbeat` section with `mode mesh`. The action will inject `mesh-seed-address-port` entries automatically.
 
 For `server-edition: enterprise`, the action requires `features-file` or `features-content` for multi-node clusters. When either is set, the action mounts that file and, if the custom config does not already contain `feature-key-file`, injects that directive pointing at the mounted path. An existing `feature-key-file` directive is left unchanged. For `server-edition: community`, it does not render or mount a features file because `feature-key-file` is Enterprise-only, and it removes that directive from custom configs.
+
+## Starting nodes later
+
+`start-nodes: K` starts only nodes 1 to K. Nodes K+1 to `num-nodes` are created with `docker create`, with the same arguments and per-node config, so a later step can `docker start` them or use them as a template. The readiness wait covers the started nodes and waits for a cluster of exactly K nodes. With `enable-strong-consistency`, the roster is set from those K nodes.
+
+The mesh seeds of a node that is not running do not resolve. The server logs `Error while converting address 'aerospike-3': Name or service not known`, keeps retrying, and forms a cluster from the seeds that answer. A node started later joins through its own seeds.
+
+`network-subnet: a.b.c.0/24` creates the network with that subnet and gives node N the fixed IP `a.b.c.(N + 1)`, started or not, so `172.30.0.0/24` puts three nodes on `172.30.0.2` to `172.30.0.4`. Without it, Docker assigns an IP when a node starts, and a restarted node can get a different one.
+
+```yaml
+- uses: aerospike/shared-workflows/.github/actions/setup-aerospike-server@v3
+  with:
+    num-nodes: "4"
+    start-nodes: "3"
+    network-subnet: 172.30.0.0/24
+    features-content: ${{ secrets.AEROSPIKE_SERVER_FEATURES_CONF }}
+    oidc-provider: ${{ vars.JFROG_OIDC_PROVIDER }}
+    oidc-audience: ${{ vars.JFROG_OIDC_AUDIENCE }}
+# Tests against 3 nodes, then: docker start aerospike-4
+```
 
 ## Per-node config
 

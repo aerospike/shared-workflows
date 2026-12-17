@@ -29,13 +29,6 @@ on:
         description: Version of the artifact to upload
         required: true
         type: string
-      gh-workflows-ref:
-        description: |
-          Git reference for shared-workflows checkout. Should match the version in your 'uses:' line.
-          GitHub Actions doesn't expose the called workflow's ref, so this is required.
-          See: .github/workflows/docs/why-gh-workflows-ref.md
-        required: true
-        type: string
 
       # Optional inputs
       dry-run:
@@ -71,12 +64,12 @@ on:
         required: false
         description: OIDC audience
         type: string
-        default: aerospike
+        default: ${{ github.repository_owner }}
       oidc-provider-name:
         required: false
         description: OIDC provider name
         type: string
-        default: gh-aerospike
+        default: gh-${{ github.repository_owner }}
       build-type:
         description: Freeform build type label applied as a target-prop on all artifacts (e.g., release, nightly, snapshot)
         required: false
@@ -105,6 +98,29 @@ on:
         required: false
         type: string
         default: bundle-metadata
+      jf-bundle-name:
+        description: Release bundle that this version is released under. Required with supersede.
+        required: false
+        type: string
+        default: ""
+      supersede:
+        description: |
+          Replace an earlier build of this version that holds its paths at DEV, then upload again.
+          Never replaces a version at PREVIEW, INTERNAL or PROD. Set it only on runs that rebuild a
+          version. Needs the JFrog project's promotion group. See deploy-artifacts/README.md.
+        required: false
+        type: boolean
+        default: false
+      supersede-reason:
+        description: Reason written to the supersede record. When empty, the record says "Rebuild of <version>".
+        required: false
+        type: string
+        default: ""
+      gh-workflows-ref:
+        description: Deprecated and ignored. Will be removed in a future release.
+        required: false
+        type: string
+        default: ""
     outputs:
       jf-build-id:
         description: JFrog build ID for the parent build info published by this deploy
@@ -133,7 +149,7 @@ jobs:
       bundle-metadata-available: ${{ steps.upload-bundle-metadata.outcome == 'success' }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -152,17 +168,32 @@ jobs:
             exit 1
           fi
 
+      - name: Verify shared-workflows commit
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          GH_WORKFLOWS_REF: ${{ inputs.gh-workflows-ref }}
+        run: |
+          if [[ -z $WORKFLOW_SHA || -z $WORKFLOW_REPOSITORY ]]; then
+            echo "::error::job.workflow_sha or job.workflow_repository is empty, so this workflow cannot check out its own commit of shared-workflows."
+            exit 1
+          fi
+          if [[ -n $GH_WORKFLOWS_REF ]]; then
+            echo "::warning::gh-workflows-ref is deprecated and ignored. Will be removed in a future release. Using ${WORKFLOW_REPOSITORY}@${WORKFLOW_SHA}."
+          fi
+
       - name: Checkout shared-workflows repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: aerospike/shared-workflows
-          ref: ${{ inputs.gh-workflows-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: ${{ inputs.gh-checkout-path }}
           fetch-depth: 1
 
       - name: Setup JFrog CLI
         id: jf
-        uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+        uses: step-security/setup-jfrog-cli@453e4a43a6e023dbc5733d425c652429c529bcd4 # v5.3.5
         env:
           JF_URL: ${{ inputs.jf-url }}
           JF_PROJECT: ${{ inputs.jf-project }}
@@ -228,40 +259,61 @@ jobs:
       - name: Deploy Artifacts
         id: deploy
         shell: bash
+        # entrypoint.sh fills PROJECT, BUILD_NAME, VERSION and BUILD_NUMBER from its arguments only
+        # when they are unset, so these must keep the INPUT_ prefix.
+        env:
+          INPUT_BUILD_ID: ${{ inputs.jf-build-id }}
+          INPUT_BUILD_NAME: ${{ inputs.jf-build-name }}
+          INPUT_BUILD_TYPE: ${{ inputs.build-type }}
+          INPUT_BUNDLE_NAME: ${{ inputs.jf-bundle-name }}
+          INPUT_CHECKOUT_PATH: ${{ inputs.gh-checkout-path }}
+          INPUT_DRY_RUN: ${{ inputs.dry-run }}
+          INPUT_INTERNAL: ${{ inputs.internal }}
+          INPUT_JAR_GROUP_ID: ${{ inputs.jar-group-id }}
+          INPUT_METADATA_BUILD_ID: ${{ inputs.jf-metadata-build-id }}
+          INPUT_PROJECT: ${{ inputs.jf-project }}
+          INPUT_SUPERSEDE: ${{ inputs.supersede }}
+          INPUT_SUPERSEDE_REASON: ${{ inputs.supersede-reason }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          entrypoint="${{ inputs.gh-checkout-path }}/.github/workflows/deploy-artifacts/entrypoint.sh"
+          entrypoint="${INPUT_CHECKOUT_PATH}/.github/workflows/deploy-artifacts/entrypoint.sh"
           chmod +x "$entrypoint"
-          dry_run_arg=""
-          if [ "${{ inputs.dry-run }}" = "true" ]; then
-            dry_run_arg="--dry-run"
+          args=("$INPUT_PROJECT" "$INPUT_BUILD_NAME" "$INPUT_VERSION" "$INPUT_BUILD_ID" "$INPUT_METADATA_BUILD_ID")
+          if [[ $INPUT_DRY_RUN == "true" ]]; then
+            args+=(--dry-run)
+          fi
+          if [[ -n $INPUT_JAR_GROUP_ID ]]; then
+            args+=(--jar-group-id "$INPUT_JAR_GROUP_ID")
+          fi
+          if [[ -n $INPUT_BUILD_TYPE ]]; then
+            args+=(--build-type "$INPUT_BUILD_TYPE")
+          fi
+          if [[ $INPUT_INTERNAL == "true" ]]; then
+            args+=(--internal)
           fi
 
-          jar_group_id_arg=""
-          if [ -n "${{ inputs.jar-group-id }}" ]; then
-            jar_group_id_arg="--jar-group-id ${{ inputs.jar-group-id }}"
+          if [[ $INPUT_SUPERSEDE != "true" ]]; then
+            "$entrypoint" "${args[@]}"
+          elif [[ -z $INPUT_BUNDLE_NAME ]]; then
+            echo "::error::supersede requires jf-bundle-name"
+            exit 1
+          else
+            log="${RUNNER_TEMP}/deploy.log"
+            for attempt in 1 2 3; do
+              if "$entrypoint" "${args[@]}" 2>&1 | tee "$log"; then
+                break
+              fi
+              if ((attempt == 3)); then
+                exit 1
+              fi
+              bash "${INPUT_CHECKOUT_PATH}/.github/workflows/deploy-artifacts/supersede-dev.sh" \
+                --bundle-name "$INPUT_BUNDLE_NAME" --version "$INPUT_VERSION" --project "$INPUT_PROJECT" \
+                --reason "$INPUT_SUPERSEDE_REASON" --build "${INPUT_BUILD_NAME}/${INPUT_BUILD_ID}" --log "$log"
+              # build-clean has no --project flag; dropping JFROG_CLI_BUILD_PROJECT leaves the failed attempt's uploads in the build-info.
+              JFROG_CLI_BUILD_PROJECT="$INPUT_PROJECT" jf rt build-clean "$INPUT_BUILD_NAME" "${INPUT_BUILD_ID}-artifacts"
+            done
           fi
-
-          build_type_arg=""
-          if [ -n "${{ inputs.build-type }}" ]; then
-            build_type_arg="--build-type ${{ inputs.build-type }}"
-          fi
-
-          internal_arg=""
-          if [ "${{ inputs.internal }}" = "true" ]; then
-            internal_arg="--internal"
-          fi
-
-          "$entrypoint" \
-            "${{ inputs.jf-project }}" \
-            "${{ inputs.jf-build-name }}" \
-            "${{ inputs.version }}" \
-            "${{ inputs.jf-build-id }}" \
-            "${{ inputs.jf-metadata-build-id }}" \
-            $dry_run_arg \
-            $jar_group_id_arg \
-            $build_type_arg \
-            $internal_arg
-          echo "jf-build-id=${{ inputs.jf-build-id }}" >> $GITHUB_OUTPUT
+          echo "jf-build-id=${INPUT_BUILD_ID}" >>"$GITHUB_OUTPUT"
 
       - name: Record bundle metadata artifact outputs
         id: bundle-metadata-state

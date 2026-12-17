@@ -3,6 +3,10 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
+    paths:
+      - .github/workflows/reusable_execute-build.yaml
+      - .github/workflows/execute-build/**
+      - .github/workflows/test_execute-build-dotnet.yaml
   push:
     branches: [main]
 
@@ -33,4 +37,3 @@ jobs:
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
       dry-run: false
-      gh-workflows-ref: ${{ github.sha }}

@@ -177,6 +177,27 @@ setup() {
   fi
 }
 
+@test "All DEB packages have an embedded dpkg-sig signature" {
+  local count=0
+  local missing=""
+
+  while IFS= read -r deb; do
+    count=$((count + 1))
+    if ! ar t "$deb" | grep -qx '_gpgbuilder'; then
+      missing="$missing\n  No _gpgbuilder member: $(basename "$deb")"
+    fi
+  done < <(find "$ARTIFACTS_DIR" -name "*.deb")
+
+  if [ "$count" -eq 0 ] && [ "${LOCAL_SIGNING:-}" = "true" ]; then
+    skip "No .deb fixtures locally"
+  fi
+
+  if [ -n "$missing" ]; then
+    echo -e "DEBs without an embedded signature:$missing"
+    return 1
+  fi
+}
+
 @test "All RPM packages have corresponding .asc signature files" {
   local missing=""
 

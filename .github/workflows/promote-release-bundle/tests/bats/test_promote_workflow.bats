@@ -28,21 +28,54 @@ STUB
         run bash "${BATS_TEST_TMPDIR}/verify.sh"
 }
 
-@test "inputs reach the scripts through env, not expressions" {
-    for name in "Promote Release Bundle" "$VERIFY_STEP"; do
-        script="$(yq -r "${JOB}.steps[] | select(.name == \"${name}\") | .run" "$WORKFLOW")"
-        [ -n "$script" ]
-        [[ $script != *'${{'* ]]
-    done
+# Runs the promote step against an entrypoint that records its arguments.
+run_promote_step() {
+    local checkout="${BATS_TEST_TMPDIR}/checkout" entrypoint
+    entrypoint="${checkout}/.github/workflows/promote-release-bundle/entrypoint.sh"
+    mkdir -p "$(dirname "$entrypoint")"
+    cat >"$entrypoint" <<STUB
+#!/usr/bin/env bash
+printf '%s\n' "\$@" >"${BATS_TEST_TMPDIR}/args"
+STUB
+    chmod +x "$entrypoint"
+    yq -r "${JOB}.steps[] | select(.name == \"Promote Release Bundle\") | .run" "$WORKFLOW" >"${BATS_TEST_TMPDIR}/promote.sh"
+    INPUT_CHECKOUT_PATH="$checkout" INPUT_BUNDLE_NAME=my-app INPUT_VERSION=1.2.3 INPUT_TARGET_STAGE=TEST \
+        INPUT_PROJECT=test INPUT_INCLUDE_REPOS="" INPUT_EXCLUDE_REPOS="" INPUT_DRY_RUN=false \
+        INPUT_SUPERSEDE=true INPUT_SUPERSEDE_REASON=rebuilt run bash "${BATS_TEST_TMPDIR}/promote.sh"
 }
 
-@test "the verify step passes when the checkout is the workflow's commit" {
+@test "the verify step fails unless the checkout is the workflow's commit" {
     run_verify HEAD
     [ "$status" -eq 0 ]
-}
-
-@test "the verify step fails when the checkout is another commit" {
     run_verify 0123456789abcdef0123456789abcdef01234567
     [ "$status" -eq 1 ]
     [[ $output == *"is not the commit this workflow runs from"* ]]
+}
+
+@test "a supersede needs gh-environment and passes its reason to the entrypoint" {
+    INPUT_GH_ENVIRONMENT="" run_promote_step
+    [ "$status" -eq 1 ]
+    [[ $output == *"supersede requires gh-environment"* ]]
+    [ ! -e "${BATS_TEST_TMPDIR}/args" ]
+
+    INPUT_GH_ENVIRONMENT=promote-test run_promote_step
+    [ "$status" -eq 0 ]
+    [[ $(cat "${BATS_TEST_TMPDIR}/args") == *$'--supersede\nrebuilt'* ]]
+}
+
+@test "the store step uploads the attestation before the record" {
+    mkdir -p "${BATS_TEST_TMPDIR}/bin"
+    cat >"${BATS_TEST_TMPDIR}/bin/jf" <<STUB
+#!/usr/bin/env bash
+echo "\$4" >>"${BATS_TEST_TMPDIR}/uploads"
+STUB
+    chmod +x "${BATS_TEST_TMPDIR}/bin/jf"
+    yq -r "${JOB}.steps[] | select(.name == \"Store the supersede record and its attestation\") | .run" "$WORKFLOW" \
+        >"${BATS_TEST_TMPDIR}/store.sh"
+    PATH="${BATS_TEST_TMPDIR}/bin:$PATH" RECORD_FILE=record.json ATTESTATION=attestation.json \
+        RECORD_PATH=release-evidence-local/evidence/supersede/test/my-app/1.2.3/TEST/1.json \
+        run bash "${BATS_TEST_TMPDIR}/store.sh"
+    [ "$status" -eq 0 ]
+    [ "$(cat "${BATS_TEST_TMPDIR}/uploads")" = "release-evidence-local/evidence/supersede/test/my-app/1.2.3/TEST/1.sigstore.json
+release-evidence-local/evidence/supersede/test/my-app/1.2.3/TEST/1.json" ]
 }

@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -61,14 +61,12 @@ jobs:
     with:
       gh-unsigned-artifacts: composable-minimal-fixtures
       gh-artifact-name: signed-composable-minimal
-      gh-workflows-ref: ${{ github.sha }}
 
   deploy:
     if: github.actor != 'dependabot[bot]'
     needs: sign
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       gh-checkout-path: .
       gh-artifact-name: signed-composable-minimal
       gh-upload-bundle-metadata: false
@@ -77,8 +75,6 @@ jobs:
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}
       jf-metadata-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-metadata
       version: v1.0.0-composable-minimal
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
       dry-run: true
 
   create-release-bundle:
@@ -86,13 +82,10 @@ jobs:
     needs: deploy
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-names: composable-minimal-permissions:v1.0.0-composable-minimal
       jf-bundle-name: composable-minimal-test
       version: v1.0.0-composable-minimal
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
       dry-run: true
 
   verify-chain:
@@ -101,7 +94,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

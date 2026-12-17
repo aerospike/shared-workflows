@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
       - main
+    paths:
+      - .github/actions/setup-gpg/**
+      - .github/workflows/test_sign-file.yaml
 permissions: read-all
 jobs:
   sign-file:
@@ -12,17 +15,17 @@ jobs:
       matrix:
         os:
           - ubuntu-22.04
-          # - ubuntu-24.04
+          - ubuntu-24.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: setup GPG
-        uses: aerospike/shared-workflows/.github/actions/setup-gpg@df9ee204b030e3b30db0196a0c553954692df04f # v5.0.0
+        uses: ./.github/actions/setup-gpg
         with:
           gpg-private-key: ${{ secrets.GPG_SECRET_KEY }}
           gpg-public-key: ${{ secrets.GPG_PUBLIC_KEY }}

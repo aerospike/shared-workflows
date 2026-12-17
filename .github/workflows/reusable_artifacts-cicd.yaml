@@ -8,13 +8,6 @@ on:
         description: Directory (relative to working-directory) where the build produces artifacts
         required: true
         type: string
-      gh-workflows-ref:
-        description: |
-          Git reference for shared-workflows checkout. Should match the version in your 'uses:' line.
-          GitHub Actions doesn't expose the called workflow's ref, so this is required.
-          See: .github/workflows/docs/why-gh-workflows-ref.md
-        required: true
-        type: string
       jf-build-name:
         description: JFrog build name
         required: true
@@ -25,12 +18,14 @@ on:
         type: string
       oidc-audience:
         description: OIDC audience value for token
-        required: true
+        required: false
         type: string
+        default: ${{ github.repository_owner }}
       oidc-provider-name:
         description: JFrog OIDC provider name
-        required: true
+        required: false
         type: string
+        default: gh-${{ github.repository_owner }}
       version:
         description: Version of the artifact to upload
         required: true
@@ -105,6 +100,11 @@ on:
         required: false
         type: string
         default: ""
+      gh-workflows-ref:
+        description: Deprecated and ignored. Will be removed in a future release.
+        required: false
+        type: string
+        default: ""
       build-type:
         description: Freeform build type label applied as a target-prop on all artifacts (e.g., release, nightly, snapshot)
         required: false
@@ -145,6 +145,23 @@ on:
         required: false
         type: string
         default: https://artifact.aerospike.io
+      jf-bundle-name:
+        description: Release bundle that this version is released under. Required with supersede.
+        required: false
+        type: string
+        default: ""
+      supersede:
+        description: |
+          Let deploy replace an earlier build of this version that holds its paths at DEV. Set it only
+          on runs meant to rebuild a version. See deploy-artifacts/README.md.
+        required: false
+        type: boolean
+        default: false
+      supersede-reason:
+        description: Reason written to the supersede record. When empty, the record says "Rebuild of <version>".
+        required: false
+        type: string
+        default: ""
       nuget-environment:
         description: NuGet signing environment when NuGet packages are present (passed to sign-artifacts)
         required: false
@@ -236,7 +253,7 @@ on:
         description: macOS runner for sign-mac job
         required: false
         type: string
-        default: macos-14
+        default: macos-15
       mac-signing-identity:
         description: "codesign identity (e.g. 'Developer ID Application: Aerospike, Inc. (TEAMID)')"
         required: false
@@ -344,7 +361,7 @@ jobs:
       setup-dotnet: ${{ steps.resolve.outputs.setup_dotnet }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -398,7 +415,6 @@ jobs:
       gh-source-repository: ${{ inputs.gh-source-repository }}
       gh-source-app-client-id: ${{ inputs.gh-source-app-client-id }}
       gh-source-app-repositories: ${{ inputs.gh-source-app-repositories }}
-      gh-workflows-ref: ${{ inputs.gh-workflows-ref }}
       jf-build-id: ${{ needs.resolve.outputs.jf-metadata-build-id }}-${{ matrix.distro }}-${{ matrix.arch }}
       jf-build-name: ${{ inputs.jf-build-name }}
       jf-project: ${{ inputs.jf-project }}
@@ -427,15 +443,30 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
+
+      - name: Verify shared-workflows commit
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          GH_WORKFLOWS_REF: ${{ inputs.gh-workflows-ref }}
+        run: |
+          if [[ -z $WORKFLOW_SHA || -z $WORKFLOW_REPOSITORY ]]; then
+            echo "::error::job.workflow_sha or job.workflow_repository is empty, so this workflow cannot check out its own commit of shared-workflows."
+            exit 1
+          fi
+          if [[ -n $GH_WORKFLOWS_REF ]]; then
+            echo "::warning::gh-workflows-ref is deprecated and ignored. Will be removed in a future release. Using ${WORKFLOW_REPOSITORY}@${WORKFLOW_SHA}."
+          fi
 
       - name: Checkout shared-workflows (collect merge script only)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: aerospike/shared-workflows
-          ref: ${{ inputs.gh-workflows-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: _shared-workflows-collect
           sparse-checkout: |
             .github/actions/collect-build-artifacts
@@ -476,14 +507,19 @@ jobs:
       gh-unsigned-artifacts: build-artifacts
       gh-checkout-path: ${{ inputs.gh-checkout-path }}
       gh-retention-days: ${{ inputs.gh-retention-days }}
-      gh-workflows-ref: ${{ inputs.gh-workflows-ref }}
       runs-on: ${{ inputs.mac-runs-on }}
       signing-identity: ${{ inputs.mac-signing-identity }}
       installer-identity: ${{ inputs.mac-installer-identity }}
       notarize: ${{ inputs.mac-notarize }}
       artifact-glob: ${{ inputs.mac-artifact-glob }}
       dry-run: ${{ inputs.dry-run }}
-    secrets: inherit
+    secrets:
+      apple-application-cert: ${{ secrets.apple-application-cert }}
+      apple-id: ${{ secrets.apple-id }}
+      apple-installer-cert: ${{ secrets.apple-installer-cert }}
+      apple-cert-password: ${{ secrets.apple-cert-password }}
+      apple-notarization-password: ${{ secrets.apple-notarization-password }}
+      apple-team-id: ${{ secrets.apple-team-id }}
 
   sign-windows:
     if: inputs.sign-windows && always() && !cancelled() && needs.collect-matrix-artifacts.result == 'success' && needs.sign-mac.result != 'failure'
@@ -495,7 +531,6 @@ jobs:
       gh-checkout-path: ${{ inputs.gh-checkout-path }}
       gh-retention-days: ${{ inputs.gh-retention-days }}
       gh-unsigned-artifacts: build-artifacts
-      gh-workflows-ref: ${{ inputs.gh-workflows-ref }}
       runs-on: ${{ inputs.win-runs-on }}
       signing-identity: ${{ inputs.win-signing-identity }}
     secrets:
@@ -513,10 +548,16 @@ jobs:
       gh-checkout-path: ${{ inputs.gh-checkout-path }}
       gh-retention-days: ${{ inputs.gh-retention-days }}
       gh-unsigned-artifacts: build-artifacts
-      gh-workflows-ref: ${{ inputs.gh-workflows-ref }}
       nuget-environment: ${{ inputs.nuget-environment }}
       runs-on: ${{ inputs.runs-on }}
-    secrets: inherit
+    secrets:
+      gpg-private-key: ${{ secrets.gpg-private-key }}
+      gpg-public-key: ${{ secrets.gpg-public-key }}
+      gpg-key-pass: ${{ secrets.gpg-key-pass }}
+      es-username: ${{ secrets.es-username }}
+      es-password: ${{ secrets.es-password }}
+      credential_id: ${{ secrets.credential_id }}
+      es-totp_secret: ${{ secrets.es-totp_secret }}
 
   deploy-signed:
     needs: [resolve, sign]
@@ -528,15 +569,17 @@ jobs:
       gh-artifact-name: signed-artifacts
       gh-checkout-path: ${{ inputs.gh-checkout-path }}
       gh-retention-days: ${{ inputs.gh-retention-days }}
-      gh-workflows-ref: ${{ inputs.gh-workflows-ref }}
       internal: ${{ inputs.internal }}
       jar-group-id: ${{ inputs.jar-group-id }}
       jf-build-id: ${{ needs.resolve.outputs.jf-build-id }}
       jf-build-name: ${{ inputs.jf-build-name }}
+      jf-bundle-name: ${{ inputs.jf-bundle-name }}
       jf-metadata-build-id: ${{ needs.resolve.outputs.jf-metadata-build-id }}
       jf-project: ${{ inputs.jf-project }}
       jf-url: ${{ inputs.jf-url }}
       oidc-audience: ${{ inputs.oidc-audience }}
       oidc-provider-name: ${{ inputs.oidc-provider-name }}
       runs-on: ${{ inputs.runs-on }}
+      supersede: ${{ inputs.supersede }}
+      supersede-reason: ${{ inputs.supersede-reason }}
       version: ${{ inputs.version }}

@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -141,7 +141,6 @@ jobs:
         #   emulated: false
     with:
       runs-on: ${{ matrix.runs-on }}
-      gh-workflows-ref: ${{ github.sha }}
       jf-project: test
       jf-build-name: test-build
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-buildinfo-${{ matrix.distro }}-${{ matrix.arch }}
@@ -192,7 +191,6 @@ jobs:
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
       dry-run: false
-      gh-workflows-ref: main
   build-npm-packages:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
@@ -214,7 +212,6 @@ jobs:
       oidc-provider-name: gh-dev-test
       oidc-audience: aerospike/testing
       dry-run: false
-      gh-workflows-ref: ${{ github.sha }}
   build-java-packages:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
@@ -239,7 +236,6 @@ jobs:
       setup-java: true
       java-version: "17"
       dry-run: false
-      gh-workflows-ref: ${{ github.sha }}
   build-python-packages:
     needs: extract-version
     uses: ./.github/workflows/reusable_execute-build.yaml
@@ -263,7 +259,6 @@ jobs:
       setup-python: true
       python-version: "3.12"
       dry-run: false
-      gh-workflows-ref: ${{ github.sha }}
   # This job demonstrates custom packaging logic using standard GitHub Actions (actions/checkout, actions/download-artifact, actions/upload-artifact)
   # No reusable actions from shared-workflows are used here - this is custom packaging logic that could be done in the build step
   # In this case it is using fpm to generate debs and rpms and uploading them to be processed further.
@@ -282,7 +277,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -325,7 +320,6 @@ jobs:
     uses: ./.github/workflows/reusable_sign-artifacts.yaml
     with:
       # gh-checkout-path defaults to 'shared-workflows'
-      gh-workflows-ref: ${{ github.sha }}
       gh-retention-days: 1
       gh-artifact-name: packaged-artifacts
     secrets:
@@ -341,7 +335,6 @@ jobs:
     needs: [sign-artifacts, extract-version]
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       # gh-checkout-path defaults to 'shared-workflows'
       jf-project: test
       jf-build-name: test-build
@@ -372,13 +365,13 @@ jobs:
     if: github.actor != 'dependabot[bot]'
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - name: Install JFrog CLI
         id: jf
-        uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+        uses: step-security/setup-jfrog-cli@453e4a43a6e023dbc5733d425c652429c529bcd4 # v5.3.5
         env:
           JF_URL: https://artifact.aerospike.io
           JF_PROJECT: test
@@ -386,7 +379,7 @@ jobs:
           oidc-provider-name: gh-dev-test
           oidc-audience: aerospike/testing
       - name: Docker login to Artifactory
-        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: artifact.aerospike.io/test-container-dev-local
           username: ${{ steps.jf.outputs.oidc-user }}
@@ -428,13 +421,13 @@ jobs:
     needs: [extract-version, deploy-artifacts]
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - name: Install JFrog CLI
         id: jf
-        uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+        uses: step-security/setup-jfrog-cli@453e4a43a6e023dbc5733d425c652429c529bcd4 # v5.3.5
         env:
           JF_URL: https://artifact.aerospike.io
           JF_PROJECT: test
@@ -498,7 +491,6 @@ jobs:
     uses: ./.github/workflows/reusable_create-release-bundle.yaml
     if: github.event_name == 'workflow_dispatch'
     with:
-      gh-workflows-ref: ${{ github.sha }}
       # gh-checkout-path defaults to 'shared-workflows'
       jf-project: test
       jf-build-names: test-build:${{ github.run_id }}-${{ github.run_attempt }}
@@ -521,7 +513,7 @@ jobs:
       attestations: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Checkout shared-workflows (actions)
@@ -530,7 +522,7 @@ jobs:
           sparse-checkout: .github/actions
           sparse-checkout-cone-mode: false
       - name: Setup JFrog CLI
-        uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+        uses: step-security/setup-jfrog-cli@453e4a43a6e023dbc5733d425c652429c529bcd4 # v5.3.5
         env:
           JF_URL: https://artifact.aerospike.io
           JF_PROJECT: test

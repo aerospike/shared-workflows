@@ -8,6 +8,7 @@ on:
       - .github/workflows/reusable_artifacts-cicd.yaml
       - .github/workflows/reusable_sign-win-artifacts.yaml
       - .github/workflows/sign-win-artifacts/**
+      - .github/workflows/test_sign-win-artifacts-workflow.yaml
 
 permissions:
   id-token: write
@@ -19,7 +20,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -44,7 +45,6 @@ jobs:
     uses: ./.github/workflows/reusable_sign-win-artifacts.yaml
     with:
       gh-unsigned-artifacts: build-artifacts
-      gh-workflows-ref: ${{ github.sha }}
       signing-identity: Test Product
       dry-run: true
 
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -81,7 +81,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

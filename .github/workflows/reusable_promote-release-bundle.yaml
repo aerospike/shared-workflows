@@ -22,12 +22,10 @@ on:
         required: true
         type: string
       gh-workflows-ref:
-        description: |
-          Git reference for shared-workflows checkout. Should match the version in your 'uses:' line.
-          GitHub Actions doesn't expose the called workflow's ref, so this is required.
-          See: .github/workflows/docs/why-gh-workflows-ref.md
-        required: true
+        description: Deprecated and ignored. Will be removed in a future release.
+        required: false
         type: string
+        default: ""
 
       dry-run:
         description: Print the JFrog commands without running them
@@ -65,17 +63,31 @@ on:
         description: OIDC audience
         required: false
         type: string
-        default: aerospike
+        default: ${{ github.repository_owner }}
       oidc-provider-name:
         description: OIDC provider name
         required: false
         type: string
-        default: gh-aerospike
+        default: gh-${{ github.repository_owner }}
       runs-on:
         description: The runner to use
         required: false
         type: string
         default: ubuntu-22.04
+      supersede:
+        description: |
+          Replace the other versions of this bundle at the target stage that share an artifact path
+          with this version. DEV, TEST and STAGE only. Requires gh-environment.
+        required: false
+        type: boolean
+        default: false
+      supersede-reason:
+        description: |
+          Why the versions at the target stage are replaced. Written to the supersede record. When
+          empty, the record says "Superseded by <version>".
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -88,21 +100,38 @@ jobs:
     concurrency:
       group: promote-release-bundle-${{ inputs.jf-project }}-${{ inputs.jf-bundle-name }}-${{ inputs.target-stage }}
       cancel-in-progress: false
+      # Keep every waiting promotion. Without this, a new one cancels the one already waiting.
+      queue: max
     permissions:
       attestations: write
       contents: read
       id-token: write
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
+
+      - name: Verify shared-workflows commit
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          GH_WORKFLOWS_REF: ${{ inputs.gh-workflows-ref }}
+        run: |
+          if [[ -z $WORKFLOW_SHA || -z $WORKFLOW_REPOSITORY ]]; then
+            echo "::error::job.workflow_sha or job.workflow_repository is empty, so this workflow cannot check out its own commit of shared-workflows."
+            exit 1
+          fi
+          if [[ -n $GH_WORKFLOWS_REF ]]; then
+            echo "::warning::gh-workflows-ref is deprecated and ignored. Will be removed in a future release. Using ${WORKFLOW_REPOSITORY}@${WORKFLOW_SHA}."
+          fi
 
       - name: Checkout shared-workflows repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: aerospike/shared-workflows
-          ref: ${{ inputs.gh-workflows-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: ${{ inputs.gh-checkout-path }}
           fetch-depth: 1
 
@@ -123,12 +152,12 @@ jobs:
           workflow_sha=$(base64 -d <<<"$payload" | jq -r '.job_workflow_sha // empty')
           head=$(git -C "$INPUT_CHECKOUT_PATH" rev-parse HEAD)
           if [[ -z $workflow_sha || $head != "$workflow_sha" ]]; then
-            echo "::error::The shared-workflows checkout (${head}) is not the commit this workflow runs from (${workflow_sha:-unknown}). Set gh-workflows-ref to the ref in your uses: line."
+            echo "::error::The shared-workflows checkout (${head}) is not the commit this workflow runs from (${workflow_sha:-unknown})."
             exit 1
           fi
 
       - name: Setup JFrog CLI
-        uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+        uses: step-security/setup-jfrog-cli@453e4a43a6e023dbc5733d425c652429c529bcd4 # v5.3.5
         env:
           JF_URL: ${{ inputs.jf-url }}
           JF_PROJECT: ${{ inputs.jf-project }}
@@ -137,6 +166,7 @@ jobs:
           oidc-audience: ${{ inputs.oidc-audience }}
 
       - name: Promote Release Bundle
+        id: promote
         shell: bash
         env:
           INPUT_CHECKOUT_PATH: ${{ inputs.gh-checkout-path }}
@@ -147,6 +177,9 @@ jobs:
           INPUT_INCLUDE_REPOS: ${{ inputs.include-repos }}
           INPUT_EXCLUDE_REPOS: ${{ inputs.exclude-repos }}
           INPUT_DRY_RUN: ${{ inputs.dry-run }}
+          INPUT_GH_ENVIRONMENT: ${{ inputs.gh-environment }}
+          INPUT_SUPERSEDE: ${{ inputs.supersede }}
+          INPUT_SUPERSEDE_REASON: ${{ inputs.supersede-reason }}
         run: |
           set -euo pipefail
           entrypoint="${INPUT_CHECKOUT_PATH}/.github/workflows/promote-release-bundle/entrypoint.sh"
@@ -163,8 +196,38 @@ jobs:
             --include-repos "$INPUT_INCLUDE_REPOS"
             --exclude-repos "$INPUT_EXCLUDE_REPOS"
           )
+          if [[ "$INPUT_SUPERSEDE" == "true" ]]; then
+            if [[ -z "$INPUT_GH_ENVIRONMENT" ]]; then
+              echo "::error::supersede requires gh-environment, so the environment's reviewers approve the replacement."
+              exit 1
+            fi
+            args+=(--supersede "$INPUT_SUPERSEDE_REASON")
+          fi
           if [[ "$INPUT_DRY_RUN" == "true" ]]; then
             args+=(--dry-run)
           fi
 
           "$entrypoint" "${args[@]}"
+
+      - name: Attest the supersede record
+        id: attest
+        if: steps.promote.outputs.record-file != ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.promote.outputs.record-file }}
+          predicate-type: https://aerospike.com/schemas/supersede/v1
+          predicate: ${{ steps.promote.outputs.record-predicate }}
+
+      - name: Store the supersede record and its attestation
+        if: steps.promote.outputs.record-file != ''
+        shell: bash
+        env:
+          RECORD_FILE: ${{ steps.promote.outputs.record-file }}
+          RECORD_PATH: ${{ steps.promote.outputs.record-path }}
+          ATTESTATION: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          # The attestation goes first so that a stored record always has one beside it.
+          # gh attestation verify --bundle accepts only a .json or .jsonl name.
+          jf rt upload "$ATTESTATION" "${RECORD_PATH%.json}.sigstore.json" --flat
+          jf rt upload "$RECORD_FILE" "$RECORD_PATH" --flat

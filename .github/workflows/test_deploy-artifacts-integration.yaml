@@ -8,6 +8,8 @@ on:
       - .github/workflows/reusable_deploy-artifacts.yaml
       - .github/workflows/reusable_create-release-bundle.yaml
       - .github/workflows/deploy-artifacts/**
+      - .github/workflows/lib/**
+      - tests/**
       - .github/workflows/test_deploy-artifacts-integration.yaml
 
 permissions:
@@ -30,7 +32,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -56,7 +58,6 @@ jobs:
       jf-build-name: integration-test-deploy-${{ github.run_id }}
       jf-build-id: ${{ github.run_id }}-${{ github.run_attempt }}
       version: v1.0.0-inttest
-      gh-workflows-ref: ${{ github.sha }}
       gh-checkout-path: .
       gh-artifact-name: integration-test-fixtures
       jf-url: https://artifact.aerospike.io
@@ -75,12 +76,12 @@ jobs:
       ARTIFACT_BUILD_ID: ${{ github.run_id }}-${{ github.run_attempt }}-artifacts
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
       - name: Setup JFrog CLI
-        uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+        uses: step-security/setup-jfrog-cli@453e4a43a6e023dbc5733d425c652429c529bcd4 # v5.3.5
         env:
           JF_URL: https://artifact.aerospike.io
           JF_PROJECT: test

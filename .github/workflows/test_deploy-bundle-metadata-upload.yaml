@@ -9,6 +9,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - .github/workflows/lib/**
       - .github/workflows/reusable_deploy-artifacts.yaml
       - .github/workflows/reusable_create-release-bundle.yaml
       - .github/workflows/test_deploy-bundle-metadata-upload.yaml
@@ -23,7 +24,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -44,7 +45,6 @@ jobs:
     needs: upload-fixtures
     uses: ./.github/workflows/reusable_deploy-artifacts.yaml
     with:
-      gh-workflows-ref: ${{ github.sha }}
       gh-checkout-path: .
       gh-artifact-name: maven-bundle-fixtures
       gh-upload-bundle-metadata: true
@@ -55,8 +55,6 @@ jobs:
       jf-metadata-build-id: ${{ github.run_id }}-${{ github.run_attempt }}-metadata
       version: v1.0.0-bundle-meta-test
       jf-url: https://artifact.aerospike.io
-      oidc-provider-name: gh-aerospike
-      oidc-audience: aerospike
       dry-run: true
 
   verify:
@@ -65,7 +63,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -37,7 +37,7 @@ jobs:
       # The helper libraries are off because no bats suite in this repo uses
       # them; every existing `load` is a local helper file.
       - name: Install bats
-        uses: bats-core/bats-action@77d6fb60505b4d0d1d73e48bd035b55074bbfb43 # 4.0.0
+        uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e # 4.1.0
         with:
           bats-version: 1.12.0
           support-install: false
@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@dc2769abcc0fcfbadfc1df54081c1608579ef6b2 # v2.22.2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -160,3 +160,36 @@ jobs:
             ghcr.io/shopify/toxiproxy:2.12.0 \
             --host toxiproxy:8474 \
             toxic add -t reset_peer -a timeout=0 discovery-as-1
+
+  test-fault-knobs:
+    name: Client network MTU and proxy sysctls
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start placeholder upstream
+        run: |
+          docker network create knobs-aerospike-net
+          docker run --detach --name knobs-as-1 --network knobs-aerospike-net alpine:3.20 sleep infinity
+
+      - name: Setup discovery topology
+        uses: ./.github/actions/setup-discovery-topology
+        with:
+          container-names: knobs-as-1
+          aerospike-network-name: knobs-aerospike-net
+          client-network-mtu: "1280"
+          proxy-sysctls: net.ipv4.ip_local_port_range=40000 40010
+          enable-bash-trace-mode: ${{ env.ENABLE_BASH_TRACE_MODE }}
+
+      - name: Verify MTU and sysctl took effect
+        run: |
+          mtu=$(docker run --rm --network discovery-client-net alpine:3.20 cat /sys/class/net/eth0/mtu)
+          range=$(docker run --rm --network container:toxiproxy alpine:3.20 cat /proc/sys/net/ipv4/ip_local_port_range)
+          echo "mtu=$mtu ip_local_port_range=$range"
+          [[ $mtu == 1280 && $range == 40000*40010 ]]
