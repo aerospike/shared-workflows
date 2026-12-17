@@ -1,0 +1,58 @@
+name: "Test: Update Download Artifacts"
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Product key in artifacts.json for the dry run
+        required: false
+        type: string
+        default: aerospike-tools
+      version:
+        description: Released version for the dry run
+        required: false
+        type: string
+        default: 14.0.0
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/actions/update-download-artifacts/**
+      - .github/workflows/test_update-download-artifacts.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  run-tests:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run update-download-artifacts unit tests
+        run: python3 -m unittest discover -s .github/actions/update-download-artifacts/tests -v
+
+  dry-run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Update download artifacts (dry run)
+        uses: ./.github/actions/update-download-artifacts
+        with:
+          gh-app-client-id: ${{ vars.WEBSITE_DOWNLOADS_APP_CLIENT_ID }}
+          gh-app-private-key: ${{ secrets.WEBSITE_DOWNLOADS_APP_PRIVATE_KEY }}
+          product: ${{ inputs.product }}
+          version: ${{ inputs.version }}
+          dry-run: true
