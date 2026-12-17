@@ -1,17 +1,6 @@
 name: "Test: Update Download Artifacts"
 on:
   workflow_dispatch:
-    inputs:
-      product:
-        description: Product key in artifacts.json for the dry run
-        required: false
-        type: string
-        default: aerospike-tools
-      version:
-        description: Released version for the dry run
-        required: false
-        type: string
-        default: 14.0.0
   pull_request:
     branches: [main]
     paths:
@@ -53,6 +42,6 @@ jobs:
         with:
           gh-app-client-id: ${{ vars.WEBSITE_DOWNLOADS_APP_CLIENT_ID }}
           gh-app-private-key: ${{ secrets.WEBSITE_DOWNLOADS_APP_PRIVATE_KEY }}
-          product: ${{ inputs.product }}
-          version: ${{ inputs.version }}
+          product: aerospike-tools
+          version: 14.0.0
           dry-run: true

@@ -128,4 +128,4 @@ python3 -m unittest discover -s .github/actions/update-download-artifacts/tests
 ```
 
 `test_update-download-artifacts.yaml` runs the unit tests on pull requests. A manual dispatch also
-runs the action with `dry-run: true` against the live download locations.
+runs the action with `dry-run: true` for aerospike-tools 14.0.0 against the live download locations.
