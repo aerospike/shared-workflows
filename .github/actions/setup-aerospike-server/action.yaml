@@ -386,23 +386,10 @@ runs:
             echo "::notice::Ignoring features-file/features-content for Aerospike Server Community"
           fi
           features_path=""
-        else
-          # Write features-content to temp file only when the edition can use it.
-          if [[ -z "$features_path" && -n "${FEATURES_CONTENT}" ]]; then
-            features_path="$(mktemp)"
-            printf '%s' "${FEATURES_CONTENT}" > "$features_path"
-            echo "Wrote features-content to $features_path"
-          fi
-
-          if ! should_use_features_file "$server_edition" "$features_path"; then
-            export FEATURE_KEY_FILE=""
-            features_path=""
-          else
-            features_conf_filename=$(basename "$features_path")
-
-            export FEATURE_KEY_FILE
-            FEATURE_KEY_FILE=$(build_feature_key_file_directive "$server_edition" "${{ inputs.features-file }}" "${FEATURES_CONTENT}" "${{ steps.server-volume.outputs.conf_volume_dest_dir }}/$features_conf_filename")
-          fi
+        elif [[ -z "$features_path" && -n "${FEATURES_CONTENT}" ]]; then
+          features_path="$(mktemp)"
+          printf '%s' "${FEATURES_CONTENT}" > "$features_path"
+          echo "Wrote features-content to $features_path"
         fi
 
         # Write config-content to temp file if no file path was given
@@ -454,10 +441,6 @@ runs:
         echo "features-path=$features_path" >> "$GITHUB_OUTPUT"
         echo "config-path=$config_path" >> "$GITHUB_OUTPUT"
 
-        if [[ "$server_edition" == "enterprise" && -n "$features_path" ]]; then
-          docker cp "$features_path" "${{ steps.server-volume.outputs.container_name_to_load_volume }}:${{ steps.server-volume.outputs.conf_volume_dest_dir }}"
-        fi
-
     - name: Create Docker network
       id: create-network
       shell: bash
@@ -502,7 +485,6 @@ runs:
           --tls-base-port "${{ inputs.tls-base-port }}" \
           --security "${{ steps.validate.outputs.effective-security }}" \
           --enable-sc "${{ inputs.enable-strong-consistency }}" \
-          --server-edition "${{ steps.validate.outputs.server-edition }}" \
           --conf-volume-name "${{ steps.server-volume.outputs.conf_volume_name }}" \
           --conf-volume-dest-dir "${{ steps.server-volume.outputs.conf_volume_dest_dir }}" \
           --tls-volume-name "${{ steps.server-volume.outputs.tls_volume_name }}" \

@@ -79,7 +79,7 @@ A features file with `asdb-cluster-nodes-limit 0` is required for Enterprise clu
 
 ### Community edition
 
-Set `server-container-repo` to the Community image repository. The action will omit Enterprise-only `feature-key-file` config, remove that directive from custom configs, and ignore `features-file` / `features-content`.
+Set `server-container-repo` to the Community image repository. On Community images, the action ignores `features-file` / `features-content` and removes `feature-key-file` from custom configs. See [Features file](#features-file).
 
 With `server-edition: auto`, the action infers `enterprise` from repositories named `aerospike-server-enterprise` and `community` from repositories named `aerospike-server`. If you use a mirror or custom repository name, set `server-edition` explicitly.
 
@@ -170,7 +170,13 @@ Every node's mesh seed list names all `num-nodes` nodes, including any not start
 
 If you provide a custom config via `config-file` or `config-content`, it must include a `heartbeat` section with `mode mesh`. The action will inject `mesh-seed-address-port` entries automatically.
 
-For `server-edition: enterprise`, the action requires `features-file` or `features-content` for multi-node clusters. For `server-edition: community`, it does not render or mount a features file because `feature-key-file` is Enterprise-only.
+For `server-edition: enterprise`, the action requires `features-file` or `features-content` for multi-node clusters. See [Features file](#features-file) for where the file is placed.
+
+## Features file
+
+On Enterprise images, the action copies `features-file` or `features-content` to `/etc/aerospike/features.conf` in every container before it starts. asd loads that path when the config has no `feature-key-file` directive, so generated and custom configs need no directive. A `feature-key-file` directive in a custom config is left unchanged and must name a path inside the container.
+
+On Community images, the action copies no features file and removes `feature-key-file` from custom configs, since that directive is Enterprise-only.
 
 ## Starting nodes later
 

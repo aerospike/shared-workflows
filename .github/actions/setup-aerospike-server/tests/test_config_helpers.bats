@@ -47,7 +47,6 @@ render_tls_config() {
     local target=$1
 
     export SECURITY=""
-    export FEATURE_KEY_FILE=""
     export REPLICATION_FACTOR=1
     export NAMESPACE
     NAMESPACE=$("$ACTION_DIR/render-template.sh" "$ACTION_DIR/templates/namespace-memory.conf")
@@ -90,30 +89,7 @@ render_tls_config() {
     [ "$status" -ne 0 ]
 }
 
-@test "enterprise with features content renders feature-key-file" {
-    features_conf_path=$(mktemp)
-    FEATURE_KEY_FILE=$(build_feature_key_file_directive enterprise "" "feature-key-version 2" "$features_conf_path")
-    export FEATURE_KEY_FILE
-
-    config_path="$TEST_TMPDIR/aerospike.conf"
-    render_default_config "$config_path"
-
-    grep -q "feature-key-file $features_conf_path" "$config_path"
-}
-
-@test "community with features content omits feature-key-file" {
-    FEATURE_KEY_FILE=$(build_feature_key_file_directive community "" "feature-key-version 2" "/etc/aerospike/features.conf")
-    export FEATURE_KEY_FILE
-
-    config_path="$TEST_TMPDIR/aerospike.conf"
-    render_default_config "$config_path"
-
-    run grep -q "feature-key-file" "$config_path"
-    [ "$status" -ne 0 ]
-}
-
 @test "multi-node config without TLS omits the TLS listener" {
-    export FEATURE_KEY_FILE=""
     config_path="$TEST_TMPDIR/aerospike-multi-node.conf"
     render_multi_node_config "$config_path" "false"
 
@@ -127,7 +103,6 @@ render_tls_config() {
 }
 
 @test "multi-node config with TLS includes the TLS listener and mesh heartbeat" {
-    export FEATURE_KEY_FILE=""
     config_path="$TEST_TMPDIR/aerospike-tls-multi-node.conf"
     render_multi_node_config "$config_path" "true"
 
@@ -150,17 +125,6 @@ render_tls_config() {
     grep -q "tls-name aerospike-tls" "$config_path"
     grep -q "replication-factor 1" "$config_path"
     run grep -q "mesh-seed-address-port" "$config_path"
-    [ "$status" -ne 0 ]
-}
-
-@test "community multi-node config omits feature-key-file" {
-    FEATURE_KEY_FILE=$(build_feature_key_file_directive community "$TEST_TMPDIR/features.conf" "" "/etc/aerospike/features.conf")
-    export FEATURE_KEY_FILE
-
-    config_path="$TEST_TMPDIR/aerospike-multi-node.conf"
-    render_multi_node_config "$config_path"
-
-    run grep -q "feature-key-file" "$config_path"
     [ "$status" -ne 0 ]
 }
 
@@ -191,16 +155,6 @@ EOF
     run grep -q "feature-key-file" "$sanitized_path"
     [ "$status" -ne 0 ]
     grep -q "cluster-name docker" "$sanitized_path"
-}
-
-@test "community does not mount features file" {
-    run should_use_features_file community "$TEST_TMPDIR/features.conf"
-
-    [ "$status" -ne 0 ]
-}
-
-@test "enterprise mounts features file" {
-    should_use_features_file enterprise "$TEST_TMPDIR/features.conf"
 }
 
 @test "render_node_config replaces node tokens and writes everything else literally" {
