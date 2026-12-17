@@ -5,17 +5,10 @@ Adds a released version of a product to `apps/www/src/components/DownloadSection
 
 ## Prerequisites
 
-`citrusleaf/aerospike-websites` is private and in another organization, so `GITHUB_TOKEN` cannot
-write to it. The action uses a GitHub App token.
-
-1. Create a GitHub App with the repository permissions Contents: Read and write and Pull requests:
-   Read and write.
-2. Install it on the `citrusleaf` organization for `aerospike-websites` only.
-3. In the `aerospike` organization, store its client ID as the variable
-   `WEBSITE_DOWNLOADS_APP_CLIENT_ID` and a private key as the secret
-   `WEBSITE_DOWNLOADS_APP_PRIVATE_KEY`, available to the calling repositories.
-4. If branch rules in `aerospike-websites` restrict branch creation, allow the App to create
-   `automation/download-artifacts/*` branches.
+The `aerospike-website-downloads` GitHub App opens the pull requests. Its client ID is the
+organization variable `WEBSITE_DOWNLOADS_APP_CLIENT_ID` and its private key the organization secret
+`WEBSITE_DOWNLOADS_APP_PRIVATE_KEY`, in both `aerospike` and `citrusleaf`. An organization owner adds
+the calling repository to the repository access of both.
 
 The website repository is checked out into `aerospike-websites` in the caller's workspace. Commits
 are created through the GitHub API with `sign-commits: true`, so they are signed by the App.
