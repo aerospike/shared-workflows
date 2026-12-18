@@ -1,0 +1,49 @@
+{
+	"aerospike-server-enterprise": {
+		"key-parts": 3,
+		"pad-to": 4,
+		"tokens": [
+			{
+				"name": "tools",
+				"patterns": [
+					{ "before": "_tools-", "value": "\\d+(?:\\.\\d+)+", "after": "_" }
+				]
+			}
+		]
+	},
+	"aerospike-server-federal": {
+		"key-parts": 3,
+		"pad-to": 4,
+		"tokens": [
+			{
+				"name": "tools",
+				"patterns": [
+					{ "before": "_tools-", "value": "\\d+(?:\\.\\d+)+", "after": "_" }
+				]
+			}
+		]
+	},
+	"aerospike-server-community": {
+		"key-parts": 3,
+		"pad-to": 4,
+		"tokens": [
+			{
+				"name": "tools",
+				"patterns": [
+					{ "before": "_tools-", "value": "\\d+(?:\\.\\d+)+", "after": "_" }
+				]
+			}
+		]
+	},
+	"enterprise/aerospike-trino": {
+		"tokens": [
+			{
+				"name": "trino",
+				"patterns": [
+					{ "before": "{version}-", "value": "\\d+", "after": "[/.]" }
+				],
+				"fields": ["trino"]
+			}
+		]
+	}
+}
