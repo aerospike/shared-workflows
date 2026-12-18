@@ -14,8 +14,7 @@ WORKFLOW="example_retag-dockerhub-latest.yaml"
 
 # source_image dest_tag [dest_tag...]
 RETAGS=(
-    'aerospike/aerospike-graph-service:3.3.3_20261021T003420Z 3.3.3 latest'
-    'aerospike/aerospike-graph-service:3.3.3-slim_20261021T003142Z 3.3.3-slim latest-slim'
+    'aerospike/aerospike-kafka-outbound:6.0.8 latest'
 )
 
 error() {

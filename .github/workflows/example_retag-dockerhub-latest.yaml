@@ -1,13 +1,13 @@
 name: Example Retag Docker Hub Latest
 
-# Copy existing Docker Hub tags onto extra names (graph-service 3.3.3 / slim).
+# Copy existing Docker Hub tags onto extra names (RETAGS in retag-dockerhub-latest.sh).
 # Uses the same Hub org token as asadm/aql copy-tools-images-to-dockerhub.yml:
 # vars.AEROSPIKE_DOCKER_ORG_NAME and secrets.AEROSPIKE_DOCKER_ORG_RW_TOKEN.
 # Must run on aerospike/shared-workflows (org secrets are not available on a fork).
 
 on:
-  # Push on this branch publishes. workflow_dispatch is the later path, but
-  # GitHub only lists that event after the file exists on the default branch.
+  # Push runs a dry run. Only workflow_dispatch with dry-run false publishes.
+  # GitHub only lists workflow_dispatch after the file exists on the default branch.
   push:
     branches:
       - feat/docker-copy-hub
@@ -29,9 +29,7 @@ jobs:
   retag-latest:
     runs-on: ubuntu-24.04
     env:
-      # Live publish for graph-service 3.3.3 / 3.3.3-slim. Push is the only
-      # trigger that works while this workflow is not on main.
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run || false }}
+      DRY_RUN: ${{ github.event_name != 'workflow_dispatch' || inputs.dry-run }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
