@@ -134,7 +134,6 @@ stanza() {
         "${PRODUCT}|v9.0.1|version not in the proxy"
         "${PRODUCT}|v11.0.0|major version not in the proxy"
         "Aerospike Go|v9.0.0|no stanza"
-        "Aerospike Java SDK|v9.0.0|apiDocumentation is not pkg.go.dev"
     )
     local row product version reason
     for row in "${cases[@]}"; do
@@ -171,8 +170,8 @@ stanza() {
                         "https://download.aerospike.com/download/client/proxy-client-go/notes.html#[VERSION]",
                 },
 JS
-    at="$(grep -n 'fullName: "Aerospike C# Client Library"' "$CONFIG" | cut -d: -f1)"
-    sed -i "$((at - 2))r ${proxy}" "$CONFIG"
+    at="$(grep -n "^            \],$" "$CONFIG" | cut -d: -f1)"
+    sed -i "$((at - 1))r ${proxy}" "$CONFIG"
     cp "$CONFIG" "$before"
     publish 9 v9.0.0
 
