@@ -50,7 +50,7 @@ The pull request title is `Update <product> download page go get <module>/v<majo
 
 ## Prerequisites
 
-The GitHub App needs `Contents: Read and write` and `Pull requests: Read and write` on `citrusleaf/aerospike-websites`. The token is limited to that repository and those permissions. Store the client ID as the `WEBSITE_DOWNLOADS_APP_CLIENT_ID` variable and the private key as the `WEBSITE_DOWNLOADS_APP_PRIVATE_KEY` secret in the calling repository.
+The GitHub App needs `Contents: Read and write` and `Pull requests: Read and write` on `citrusleaf/aerospike-websites`. The token is limited to that repository and those permissions. The client ID is the `WEBSITE_DOWNLOADS_APP_CLIENT_ID` organization variable and the private key is the `WEBSITE_DOWNLOADS_APP_PRIVATE_KEY` organization secret in the `aerospike` organization. Callers pass them as in the example below and do not create them. A repository that the organization variable and secret are not shared with receives empty values, and the `Create GitHub App token` step fails.
 
 ## Example Usage
 
