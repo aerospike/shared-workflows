@@ -1,0 +1,50 @@
+name: "Temp: live run update-download-config-tabs"
+on:
+  push:
+    branches: [feat/update-download-config-tabs]
+    paths:
+      - .github/workflows/tmp_live-update-download-config-tabs.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: Aerospike Java Client Library
+            jf-repo: clients-maven-prod-public-local
+            version: 10.6.0
+          - product: Aerospike Java SDK
+            jf-repo: database-maven-prod-public-local
+            version: 1.1.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/actions/update-download-config-tabs
+
+      - name: Update download page
+        id: update
+        uses: ./.github/actions/update-download-config-tabs
+        with:
+          gh-app-client-id: ${{ vars.WEBSITE_DOWNLOADS_APP_CLIENT_ID }}
+          gh-app-private-key: ${{ secrets.WEBSITE_DOWNLOADS_APP_PRIVATE_KEY }}
+          product: ${{ matrix.product }}
+          jf-repo: ${{ matrix.jf-repo }}
+          version: ${{ matrix.version }}
+
+      - name: Read newest release from JFrog
+        env:
+          PRODUCT: ${{ matrix.product }}
+          JF_REPO: ${{ matrix.jf-repo }}
+          CHANGED: ${{ steps.update.outputs.changed }}
+          PR_URL: ${{ steps.update.outputs.pr-url }}
+        run: |
+          echo "changed=${CHANGED} pr-url=${PR_URL}"
+          cp "${RUNNER_TEMP}/download.config.orig.js" "${RUNNER_TEMP}/lookup.js"
+          GITHUB_OUTPUT=/dev/null .github/actions/update-download-config-tabs/update-download-config-tabs.sh \
+            --file "${RUNNER_TEMP}/lookup.js" --product "$PRODUCT" --jf-repo "$JF_REPO"
