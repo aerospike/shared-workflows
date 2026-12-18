@@ -1,0 +1,37 @@
+name: Example Update Download Config Tabs
+
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Product to update
+        required: true
+        type: choice
+        options:
+          - Aerospike Java Client Library
+          - Aerospike Java SDK
+      version:
+        description: Version to set. Empty selects the newest release in JFrog
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  update-download-page:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/actions/update-download-config-tabs
+
+      - name: Update download page
+        uses: ./.github/actions/update-download-config-tabs
+        with:
+          gh-app-client-id: ${{ vars.WEBSITE_DOWNLOADS_APP_CLIENT_ID }}
+          gh-app-private-key: ${{ secrets.WEBSITE_DOWNLOADS_APP_PRIVATE_KEY }}
+          product: ${{ inputs.product }}
+          jf-repo: ${{ inputs.product == 'Aerospike Java SDK' && 'database-maven-prod-public-local' || 'clients-maven-prod-public-local' }}
+          version: ${{ inputs.version }}
