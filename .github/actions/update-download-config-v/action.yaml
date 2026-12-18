@@ -1,0 +1,136 @@
+name: Update Download Config Major Version
+description: Opens a pull request in citrusleaf/aerospike-websites that sets the Go module major version of one product in download.config.js
+inputs:
+  gh-app-client-id:
+    description: Client ID of the GitHub App installed on citrusleaf/aerospike-websites
+    required: true
+  gh-app-private-key:
+    description: Private key of the GitHub App installed on citrusleaf/aerospike-websites
+    required: true
+  product:
+    description: Value of the stanza's fullName field, for example "Aerospike Go Client Library"
+    required: true
+  version:
+    description: Released version, for example v9.0.0. Empty selects the newest major version with a release in the Go module proxy
+    required: false
+    default: ""
+outputs:
+  changed:
+    description: true when the major version set is newer than the major version in download.config.js
+    value: ${{ steps.update.outputs.changed }}
+  major:
+    description: Major version in download.config.js after the update, for example 9
+    value: ${{ steps.update.outputs.major }}
+  pr-url:
+    description: URL of the pull request, empty when nothing changed
+    value: ${{ steps.pr.outputs.pr-url }}
+  previous-major:
+    description: Major version in download.config.js on main before the update
+    value: ${{ steps.update.outputs.previous-major }}
+runs:
+  using: composite
+  steps:
+    - name: Create GitHub App token
+      id: token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ inputs.gh-app-client-id }}
+        private-key: ${{ inputs.gh-app-private-key }}
+        owner: citrusleaf
+        repositories: aerospike-websites
+        permission-contents: write
+        permission-pull-requests: write
+
+    - name: Fetch download.config.js
+      id: fetch
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        REPO: citrusleaf/aerospike-websites
+        CONFIG_PATH: apps/www/src/components/DownloadSection/download.config.js
+      run: |
+        set -euo pipefail
+        base_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha)"
+        blob_sha="$(gh api "repos/${REPO}/contents/${CONFIG_PATH}?ref=${base_sha}" --jq .sha)"
+        gh api -H "Accept: application/vnd.github.raw+json" \
+          "repos/${REPO}/contents/${CONFIG_PATH}?ref=${base_sha}" >"${RUNNER_TEMP}/download.config.js"
+        cp "${RUNNER_TEMP}/download.config.js" "${RUNNER_TEMP}/download.config.orig.js"
+        {
+          echo "base-sha=${base_sha}"
+          echo "blob-sha=${blob_sha}"
+        } >>"$GITHUB_OUTPUT"
+
+    - name: Update major version
+      id: update
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        PRODUCT: ${{ inputs.product }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        "${ACTION_PATH}/update-download-config-v.sh" --file "${RUNNER_TEMP}/download.config.js" --product "$PRODUCT" --version "$VERSION"
+        # node --check parses a .js file as CommonJS and rejects export statements.
+        cp "${RUNNER_TEMP}/download.config.js" "${RUNNER_TEMP}/download.config.mjs"
+        node --check "${RUNNER_TEMP}/download.config.mjs"
+        {
+          echo '```diff'
+          diff -u "${RUNNER_TEMP}/download.config.orig.js" "${RUNNER_TEMP}/download.config.js" || true
+          echo '```'
+        } >>"$GITHUB_STEP_SUMMARY"
+
+    - name: Open pull request
+      id: pr
+      if: steps.update.outputs.changed == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        REPO: citrusleaf/aerospike-websites
+        CONFIG_PATH: apps/www/src/components/DownloadSection/download.config.js
+        BASE_SHA: ${{ steps.fetch.outputs.base-sha }}
+        BLOB_SHA: ${{ steps.fetch.outputs.blob-sha }}
+        PRODUCT: ${{ inputs.product }}
+        PREVIOUS_MAJOR: ${{ steps.update.outputs.previous-major }}
+        MAJOR: ${{ steps.update.outputs.major }}
+        MODULE: ${{ steps.update.outputs.module }}
+        DOWNLOAD_PATH: ${{ steps.update.outputs.download-path }}
+      run: |
+        set -euo pipefail
+        slug="$(tr '[:upper:]' '[:lower:]' <<<"$PRODUCT" | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//')"
+        branch="download-config-v/${slug}-v${MAJOR}"
+        title="Update ${PRODUCT} download page go get ${MODULE}/v${MAJOR}"
+
+        existing="$(gh pr list --repo "$REPO" --head "$branch" --state all --json url --jq '.[0].url // ""')"
+        if [[ -n "$existing" ]]; then
+          echo "::notice::Pull request for ${PRODUCT} v${MAJOR} exists: ${existing}"
+          echo "pr-url=${existing}" >>"$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if gh api "repos/${REPO}/git/ref/heads/${branch}" >/dev/null 2>&1; then
+          echo "::error::Branch ${branch} exists in ${REPO} without a pull request"
+          exit 1
+        fi
+
+        gh api -X POST "repos/${REPO}/git/refs" -f ref="refs/heads/${branch}" -f sha="$BASE_SHA" >/dev/null
+        base64 -w0 "${RUNNER_TEMP}/download.config.js" >"${RUNNER_TEMP}/download.config.b64"
+        jq -n \
+          --arg message "$title" \
+          --arg branch "$branch" \
+          --arg sha "$BLOB_SHA" \
+          --rawfile content "${RUNNER_TEMP}/download.config.b64" \
+          '{message: $message, branch: $branch, sha: $sha, content: $content}' |
+          gh api -X PUT "repos/${REPO}/contents/${CONFIG_PATH}" --input - >/dev/null
+
+        body="$(cat <<EOF
+        Sets **${PRODUCT}** in \`${CONFIG_PATH}\` from \`v${PREVIOUS_MAJOR}\` to \`v${MAJOR}\` in \`description\`, \`apiDocumentation\` and \`artifacts\`.
+
+        Opened by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+        - [ ] Deploy preview: \`${DOWNLOAD_PATH}\` shows \`go get ${MODULE}/v${MAJOR}\`
+        - [ ] Deploy preview: the API documentation and artifacts links on \`${DOWNLOAD_PATH}\` open the \`/v${MAJOR}\` pages on pkg.go.dev
+        - [ ] After merge: https://aerospike.com${DOWNLOAD_PATH} shows \`go get ${MODULE}/v${MAJOR}\`
+        EOF
+        )"
+        pr_url="$(gh pr create --repo "$REPO" --base main --head "$branch" --title "$title" --body "$body")"
+        echo "pr-url=${pr_url}" >>"$GITHUB_OUTPUT"
+        echo "::notice::Opened ${pr_url}"
