@@ -1,7 +1,7 @@
 name: Example Update Download Config Tabs
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: # checkov:skip=CKV_GHA_7:product and version inputs select what the run updates on the website
     inputs:
       product:
         description: Product to update
