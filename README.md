@@ -102,11 +102,12 @@ For CI/CD pipelines, see the [CI/CD standard](.github/workflows/docs/CICD-standa
 
 ### Other Workflows & Actions
 
-| Workflow / Action            | Purpose                                         | Docs                                               |
-| ---------------------------- | ----------------------------------------------- | -------------------------------------------------- |
-| `reusable_pr-hygiene.yml`    | PR title Jira check + commit message prepend    | [README](.github/workflows/pr-hygiene/README.md)   |
-| `reusable_anchore-scan.yaml` | Security scanning with GitHub Advanced Security | [README](.github/workflows/anchore-scan/README.md) |
-| `actions/setup-gpg`          | Composite action to configure GPG signing       | [README](.github/actions/setup-gpg/README.md)      |
+| Workflow / Action                     | Purpose                                                                            | Docs                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `reusable_pr-hygiene.yml`             | PR title Jira check + commit message prepend                                       | [README](.github/workflows/pr-hygiene/README.md)                |
+| `reusable_anchore-scan.yaml`          | Security scanning with GitHub Advanced Security                                    | [README](.github/workflows/anchore-scan/README.md)              |
+| `actions/setup-gpg`                   | Composite action to configure GPG signing                                          | [README](.github/actions/setup-gpg/README.md)                   |
+| `actions/update-download-config-tabs` | Composite action to update Java client versions on the aerospike.com download page | [README](.github/actions/update-download-config-tabs/README.md) |
 
 ## Usage
 

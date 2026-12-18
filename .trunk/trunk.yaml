@@ -55,6 +55,9 @@ lint:
     - linters: [actionlint, yamllint, prettier]
       paths:
         - .github/workflows/execute-build/test_apps/**
+    - linters: [prettier]
+      paths:
+        - .github/actions/update-download-config-tabs/tests/fixtures/**
 actions:
   disabled:
     - trunk-announce

@@ -1,0 +1,139 @@
+name: Update Download Config Tabs
+description: Opens a pull request in citrusleaf/aerospike-websites that sets the version of one product in download.config.js
+inputs:
+  gh-app-client-id:
+    description: Client ID of the GitHub App installed on citrusleaf/aerospike-websites
+    required: true
+  gh-app-private-key:
+    description: Private key of the GitHub App installed on citrusleaf/aerospike-websites
+    required: true
+  product:
+    description: Value of the stanza's fullName field, for example "Aerospike Java SDK"
+    required: true
+  jf-repo:
+    description: JFrog repository to read the newest release from when version is empty, for example clients-maven-prod-public-local
+    required: false
+    default: ""
+  version:
+    description: Version to set. Empty selects the newest release in jf-repo
+    required: false
+    default: ""
+outputs:
+  changed:
+    description: true when the version in download.config.js differs from the version set
+    value: ${{ steps.update.outputs.changed }}
+  previous-version:
+    description: Version in download.config.js on main before the update
+    value: ${{ steps.update.outputs.previous-version }}
+  pr-url:
+    description: URL of the pull request, empty when nothing changed
+    value: ${{ steps.pr.outputs.pr-url }}
+  version:
+    description: Version set in the pull request
+    value: ${{ steps.update.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - name: Create GitHub App token
+      id: token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ inputs.gh-app-client-id }}
+        private-key: ${{ inputs.gh-app-private-key }}
+        owner: citrusleaf
+        repositories: aerospike-websites
+        permission-contents: write
+        permission-pull-requests: write
+
+    - name: Fetch download.config.js
+      id: fetch
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        REPO: citrusleaf/aerospike-websites
+        CONFIG_PATH: apps/www/src/components/DownloadSection/download.config.js
+      run: |
+        set -euo pipefail
+        base_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha)"
+        blob_sha="$(gh api "repos/${REPO}/contents/${CONFIG_PATH}?ref=${base_sha}" --jq .sha)"
+        gh api -H "Accept: application/vnd.github.raw+json" \
+          "repos/${REPO}/contents/${CONFIG_PATH}?ref=${base_sha}" >"${RUNNER_TEMP}/download.config.js"
+        cp "${RUNNER_TEMP}/download.config.js" "${RUNNER_TEMP}/download.config.orig.js"
+        {
+          echo "base-sha=${base_sha}"
+          echo "blob-sha=${blob_sha}"
+        } >>"$GITHUB_OUTPUT"
+
+    - name: Update version
+      id: update
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        JF_REPO: ${{ inputs.jf-repo }}
+        PRODUCT: ${{ inputs.product }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        args=(--file "${RUNNER_TEMP}/download.config.js" --product "$PRODUCT" --version "$VERSION" --jf-repo "$JF_REPO")
+        "${ACTION_PATH}/update-download-config-tabs.sh" "${args[@]}"
+        # node --check parses a .js file as CommonJS and rejects export statements.
+        cp "${RUNNER_TEMP}/download.config.js" "${RUNNER_TEMP}/download.config.mjs"
+        node --check "${RUNNER_TEMP}/download.config.mjs"
+        {
+          echo '```diff'
+          diff -u "${RUNNER_TEMP}/download.config.orig.js" "${RUNNER_TEMP}/download.config.js" || true
+          echo '```'
+        } >>"$GITHUB_STEP_SUMMARY"
+
+    - name: Open pull request
+      id: pr
+      if: steps.update.outputs.changed == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        REPO: citrusleaf/aerospike-websites
+        CONFIG_PATH: apps/www/src/components/DownloadSection/download.config.js
+        BASE_SHA: ${{ steps.fetch.outputs.base-sha }}
+        BLOB_SHA: ${{ steps.fetch.outputs.blob-sha }}
+        PRODUCT: ${{ inputs.product }}
+        PREVIOUS_VERSION: ${{ steps.update.outputs.previous-version }}
+        VERSION: ${{ steps.update.outputs.version }}
+      run: |
+        set -euo pipefail
+        slug="$(tr '[:upper:]' '[:lower:]' <<<"$PRODUCT" | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//')"
+        branch="download-config-tabs/${slug}-${VERSION}"
+        title="Update ${PRODUCT} download page to ${VERSION}"
+
+        existing="$(gh pr list --repo "$REPO" --head "$branch" --state all --json url --jq '.[0].url // ""')"
+        if [[ -n "$existing" ]]; then
+          echo "::notice::Pull request for ${PRODUCT} ${VERSION} exists: ${existing}"
+          echo "pr-url=${existing}" >>"$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if gh api "repos/${REPO}/git/ref/heads/${branch}" >/dev/null 2>&1; then
+          echo "::error::Branch ${branch} exists in ${REPO} without a pull request"
+          exit 1
+        fi
+
+        gh api -X POST "repos/${REPO}/git/refs" -f ref="refs/heads/${branch}" -f sha="$BASE_SHA" >/dev/null
+        base64 -w0 "${RUNNER_TEMP}/download.config.js" >"${RUNNER_TEMP}/download.config.b64"
+        jq -n \
+          --arg message "$title" \
+          --arg branch "$branch" \
+          --arg sha "$BLOB_SHA" \
+          --rawfile content "${RUNNER_TEMP}/download.config.b64" \
+          '{message: $message, branch: $branch, sha: $sha, content: $content}' |
+          gh api -X PUT "repos/${REPO}/contents/${CONFIG_PATH}" --input - >/dev/null
+
+        body="$(cat <<EOF
+        Sets **${PRODUCT}** in \`${CONFIG_PATH}\` from \`${PREVIOUS_VERSION}\` to \`${VERSION}\`.
+
+        Opened by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+        - [ ] Deploy preview: Resources > Download now > ${PRODUCT} shows ${VERSION} on every tab
+        - [ ] After merge: the download page for ${PRODUCT} shows ${VERSION}
+        EOF
+        )"
+        pr_url="$(gh pr create --repo "$REPO" --base main --head "$branch" --title "$title" --body "$body")"
+        echo "pr-url=${pr_url}" >>"$GITHUB_OUTPUT"
+        echo "::notice::Opened ${pr_url}"
