@@ -1,0 +1,29 @@
+name: Example Update Download Config Major Version
+
+on:
+  workflow_dispatch: # checkov:skip=CKV_GHA_7:version input selects what the run updates on the website
+    inputs:
+      version:
+        description: Released version. Empty selects the newest major version in the Go module proxy
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  update-download-page:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/actions/update-download-config-v
+
+      - name: Update download page
+        uses: ./.github/actions/update-download-config-v
+        with:
+          gh-app-client-id: ${{ vars.WEBSITE_DOWNLOADS_APP_CLIENT_ID }}
+          gh-app-private-key: ${{ secrets.WEBSITE_DOWNLOADS_APP_PRIVATE_KEY }}
+          product: Aerospike Go Client Library
+          version: ${{ inputs.version }}
