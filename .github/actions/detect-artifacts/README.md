@@ -5,7 +5,7 @@ Runs [`detect_types.sh`](../../workflows/deploy-artifacts/detect_types.sh): cont
 ## Prerequisites
 
 - Merged build tree on disk (for example from [`collect-build-artifacts`](../collect-build-artifacts) or a `download-artifact` step with the same layout).
-- `detect_types.sh` and its sibling scripts (`package_utils.sh`, `type_registry.sh`, `upload_utils.sh`, `type_detection.sh`) plus `../lib/helm-helpers.sh` and `../lib/maven-helpers.sh` available. Checkout **shared-workflows** at `gh-workflows-ref` (full or sparse-checkout including both `.github/workflows/deploy-artifacts/` and `.github/workflows/lib/`).
+- `detect_types.sh` and its sibling scripts (`package_utils.sh`, `type_registry.sh`, `upload_utils.sh`, `type_detection.sh`) plus `../lib/helm-helpers.sh` and `../lib/maven-helpers.sh` available. Checkout **shared-workflows** at the same commit as this action's `uses:` pin (full or sparse-checkout including both `.github/workflows/deploy-artifacts/` and `.github/workflows/lib/`). Inside a shared-workflows reusable workflow, that commit is `job.workflow_sha` from `job.workflow_repository`.
 
 Runner tools used by detectors: `jq`, `tar`, `unzip`, `xmllint` (for Maven POM detection). Typical GitHub-hosted Ubuntu images include these.
 
@@ -69,14 +69,14 @@ steps:
   - uses: actions/checkout@v4
     with:
       repository: aerospike/shared-workflows
-      ref: ${{ inputs.gh-workflows-ref }}
+      ref: 2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
       path: shared-workflows
   - uses: actions/download-artifact@v4
     with:
       name: build-artifacts
       path: build-artifacts
   - id: detect-artifacts
-    uses: aerospike/shared-workflows/.github/actions/detect-artifacts@v3
+    uses: aerospike/shared-workflows/.github/actions/detect-artifacts@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
     with:
       script-path: shared-workflows/.github/workflows/deploy-artifacts/detect_types.sh
   - name: Detected artifacts
