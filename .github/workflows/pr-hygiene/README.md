@@ -15,6 +15,7 @@ This repo's caller is [`pr-hygiene.yaml`](../pr-hygiene.yaml) (`pr_title` + `pr-
 
 | Order | Check               | Runs when                                      | Pass / skip condition                                                                                                                                                                                           |
 | ----- | ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | Merge queue         | Always                                         | The caller's event is `merge_group`. A queue run has no pull request title, and the title passed on the pull request before it could join the queue. Commitlint and Jira are both skipped.                      |
 | 1     | Allowlist           | Always                                         | Title matches any `allowed-patterns` ERE regex. On match, commitlint and Jira are both skipped.                                                                                                                 |
 | 2     | Conventional commit | Allowlist did not match                        | `npx commitlint` with `@commitlint/config-conventional` accepts the title. Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`.                         |
 | 3     | `skip-jira` label   | Allowlist did not match                        | `pr-labels` JSON contains `skip-jira-label` (default `skip-jira`). Commitlint has already run; Jira is skipped. Without `pr-labels`, this check cannot fire.                                                    |
@@ -116,6 +117,7 @@ name: PR Hygiene
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 
 permissions:
   contents: read
@@ -129,6 +131,10 @@ jobs:
 ```
 
 Passing `pr-labels` is what lets the `skip-jira` label work. Without it, the label check has no data and falls through.
+
+### Merge queues
+
+If the hygiene check is a required status check and the branch requires a merge queue, add `merge_group:` to the caller's `on:` as above. Without it the check never reports for the queue's temporary branch, and every queued merge times out. In a `merge_group` run the job passes without checking the title (check 0). The check reports under the same name as on the pull request, `<caller job id> / hygiene-check`, so no separate pass-through workflow is needed.
 
 ## Tests
 
