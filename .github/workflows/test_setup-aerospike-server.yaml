@@ -47,6 +47,31 @@ jobs:
       - name: Run bats tests
         run: bats .github/actions/setup-aerospike-server/tests/
 
+  test-generate-tls-certs-windows:
+    name: TLS certificate unit tests (Windows)
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout bats
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bats-core/bats-core
+          ref: cf931b7b7c79998ded0f364126dbc9d46739a76f # v1.12.0
+          path: bats-core
+
+      - name: Run bats tests
+        run: bats-core/bin/bats .github/actions/setup-aerospike-server/tests/test_generate_tls_certs.bats
+
   test-single-node:
     name: Single node (defaults)
     runs-on: ubuntu-22.04

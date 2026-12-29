@@ -17,7 +17,8 @@ teardown() {
 }
 
 generate_certs() {
-    "$GENERATE" \
+    # action.yaml sets MSYS_NO_PATHCONV for this script. It only affects Git Bash.
+    MSYS_NO_PATHCONV=1 "$GENERATE" \
         --out-dir "$TEST_TMPDIR/certs" \
         --key-bits 2048 \
         "$@"
