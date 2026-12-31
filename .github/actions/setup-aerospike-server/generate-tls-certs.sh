@@ -144,21 +144,24 @@ main() {
     [[ $name_prefix != *[[:space:]/]* ]] || error "--name-prefix must not contain whitespace or '/'"
 
     mkdir -p "$out_dir"
+    # A native Windows openssl cannot open Git Bash paths such as /tmp/tmp.X, and
+    # MSYS_NO_PATHCONV, which -subj needs, stops Git Bash from converting them.
+    cd "$out_dir"
 
-    local san_ext="$out_dir/san.ext"
+    local san_ext="san.ext"
 
     openssl req -x509 -newkey "rsa:${key_bits}" -nodes \
-        -keyout "$out_dir/ca.key" -out "$out_dir/ca.crt" -days 365 \
+        -keyout ca.key -out ca.crt -days 365 \
         -subj "/CN=Aerospike-Server-Test-CA"
 
     write_server_san_ext "$san_ext" "$tls_name" "$include_tls_name_san" "$num_nodes" "$name_prefix"
 
     openssl req -newkey "rsa:${key_bits}" -nodes \
-        -keyout "$out_dir/server.key" -out "$out_dir/server.csr" \
+        -keyout server.key -out server.csr \
         -subj "/CN=${cn}"
-    openssl x509 -req -in "$out_dir/server.csr" \
-        -CA "$out_dir/ca.crt" -CAkey "$out_dir/ca.key" -CAcreateserial \
-        -out "$out_dir/server.crt" -days 365 \
+    openssl x509 -req -in server.csr \
+        -CA ca.crt -CAkey ca.key -CAcreateserial \
+        -out server.crt -days 365 \
         -extensions v3_req -extfile "$san_ext"
 
     # A client cert with no extensions is X.509 v1. rustls rejects that
@@ -171,14 +174,14 @@ main() {
     } >>"$san_ext"
 
     openssl req -newkey "rsa:${key_bits}" -nodes \
-        -keyout "$out_dir/client.key" -out "$out_dir/client.csr" \
+        -keyout client.key -out client.csr \
         -subj "/CN=Aerospike-Server-Test-Client"
-    openssl x509 -req -in "$out_dir/client.csr" \
-        -CA "$out_dir/ca.crt" -CAkey "$out_dir/ca.key" -CAcreateserial \
-        -out "$out_dir/client.crt" -days 365 \
+    openssl x509 -req -in client.csr \
+        -CA ca.crt -CAkey ca.key -CAcreateserial \
+        -out client.crt -days 365 \
         -extensions client_cert -extfile "$san_ext"
 
-    rm -f "$out_dir"/*.csr "$out_dir"/*.srl "$san_ext"
+    rm -f ./*.csr ./*.srl "$san_ext"
 }
 
 main "$@"
