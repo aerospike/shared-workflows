@@ -262,15 +262,7 @@ runs:
       run: |
         digest="$SERVER_DIGEST"
         if [[ -z "$digest" ]]; then
-          # RepoDigests can list several digests for one repository. The pull
-          # output names the one the tag points to.
-          pull_output=$(docker pull "$REPOSITORY:$SERVER_TAG")
-          echo "$pull_output"
-          digest=$(sed -n 's/^Digest: //p' <<<"$pull_output")
-          if [[ -z "$digest" ]]; then
-            echo "Error: docker pull reported no digest for $REPOSITORY:$SERVER_TAG" >&2
-            exit 1
-          fi
+          digest=$(docker buildx imagetools inspect "$REPOSITORY:$SERVER_TAG" --format '{{.Manifest.Digest}}')
         fi
         echo "image=$REPOSITORY@$digest" | tee -a "$GITHUB_OUTPUT"
         echo "digest=$digest" | tee -a "$GITHUB_OUTPUT"
